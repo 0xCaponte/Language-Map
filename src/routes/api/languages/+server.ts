@@ -91,6 +91,9 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	});
 };
 
+// Kept in memory while the server runs. The data only changes with a new deployment.
+let cachedLanguageMap: Map<string, any> | null = null;
+
 /**
  * Loads the pre-processes landuage data from the static files
  * 
@@ -99,6 +102,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
  */
 async function loadLanguageMap(baseUrl: string): Promise<Map<string, any>> {
 
+	if (cachedLanguageMap) return cachedLanguageMap;
+
 	const isDev = import.meta.env.DEV;
 	const url = isDev ? BASE_URL : baseUrl;
     const response = await fetch(`${url}${STATIC_LANGUAGE_DATA_URL}`);
@@ -106,7 +111,11 @@ async function loadLanguageMap(baseUrl: string): Promise<Map<string, any>> {
         throw new Error('Failed to load language map data');
     }
     const languageMapData = await response.json();
-    return new Map<string, any>(languageMapData);
+    const languageMap = new Map<string, any>(languageMapData);
+
+    // In development the data can change at any time
+    if (!isDev) cachedLanguageMap = languageMap;
+    return languageMap;
 }
 
 

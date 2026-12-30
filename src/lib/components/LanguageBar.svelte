@@ -1,266 +1,193 @@
+<script context="module" lang="ts">
+	import type Language from '$lib/model/language';
+
+	// Language data already received, so that a language is only downloaded once per visit
+	const languageCache = new Map<string, Language>();
+</script>
+
 <script lang="ts">
-	import { Input, Helper, Badge } from 'flowbite-svelte';
+	import { Helper, Badge } from 'flowbite-svelte';
 	import { selectedLanguages } from '$lib/store';
 	import { ColoringHelper } from '$lib/helpers/ColoringHelper';
-	import { createEventDispatcher } from 'svelte';
-	import { SetHelper } from '$lib/helpers/SetHelper';
+	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import { RequestHelper } from '$lib/helpers/RequestsHelper';
 	import { StringHelper } from '$lib/helpers/StringHelper';
-	import DebounceHelper from '$lib/helpers/DebounceHelper';
-	import type Language from '$lib/model/language';
+	import { cleanInput, parseLanguageInput } from '$lib/helpers/LanguageInputHelper';
 
 	// Properties exported and accesible to the parent component
 	export let placeholder: string = 'What Languages Do You Speak?';
 	export let helper: string = 'Separate languages with spaces or commas';
 	export let possibleLanguages: string[] = [];
 	export let selectedSuggestion: string = '';
+	export let initialLanguages: string[] = []; // Languages given by the URL
 
-	// Input Reference
+	// Wait before using a name that can still become a longer one (Tonga, Tongan)
+	const AMBIGUOUS_NAME_DELAY = 500;
+
 	let inputRef: HTMLInputElement;
+	let text: string = '';
+	let invalidLanguages: string[] = [];
 
-	// Language input
-	let inputValue: string = '';
-	let realNewInput: string = '';
-	let previousInputSet: Set<string> = new Set();
-	let currentInputSet: Set<string> = new Set();
-	let previousRequestSet: Set<string> = new Set();
-	let invalidLanguages: string[];
-	let validLanguages: string[];
-	let previousInputLength: number = 0;
+	// Languages to show. The last request wins, older responses are ignored.
+	let wantedLanguages: string[] | null = null;
+	let ambiguousTimer: ReturnType<typeof setTimeout> | undefined;
+	let isMounted = false;
+	let isInitialized = false;
 
-	// Helpers
-	const setHelper: SetHelper = new SetHelper();
 	const stringHelper: StringHelper = new StringHelper();
 	const requestHelper: RequestHelper = new RequestHelper();
 	const dispatch = createEventDispatcher();
 
-	// Debounced fetch execution
-	let debounceHelper = new DebounceHelper();
-	const debouncedFetchLanguageData = debounceHelper.debounce(fetchAndProcessLanguageData);
+	onMount(() => {
+		text = inputRef.value; // Typed before the page was ready
+		isMounted = true;
+	});
 
-	// Reactive statement to check input validity
-	$: {
-		determineInvalidLanguages();
-	}
+	onDestroy(() => clearTimeout(ambiguousTimer));
 
-	function determineInvalidLanguages() {
-		invalidLanguages = Array.from(currentInputSet).filter(
-			(lang) => !possibleLanguages.includes(lang.toLowerCase())
-		);
+	// The language names are loaded: show the initial selection
+	$: if (isMounted && !isInitialized && possibleLanguages.length > 0) {
+		isInitialized = true;
+		initializeInput();
 	}
 
 	// Reactive statement for the selection of a suggestion
 	$: if (selectedSuggestion) {
-		inputValue = stringHelper.replaceSubString(inputValue, realNewInput, selectedSuggestion);
-		inputValue += ' '; // Add a space at the end
-
-		processInputedLanguages(inputValue);
+		applySuggestion(selectedSuggestion);
 		selectedSuggestion = ''; // clears selection
-
-		// Focus the input and place cursor at the end
-		setTimeout(() => {
-			if (inputRef) {
-				inputRef.focus();
-				inputRef.selectionStart = inputRef.selectionEnd = inputValue.length;
-			}
-		}, 0);
 	}
 
-	// Multi-word languages that need special handling
-	const MULTI_WORD_LANGUAGES = [
-		'sign language',
-		'swiss german',
-		'taiwanese hokkien',
-		'taiwanese hakka'
-	];
-
-	// Pre-compile regex patterns and create lookup maps
-	const LANGUAGE_REGEX_MAP = new Map();
-	const LANGUAGE_UNDERSCORED_MAP = new Map();
-
-	MULTI_WORD_LANGUAGES.forEach((language) => {
-		// Regex pattern for each multi-word language
-		LANGUAGE_REGEX_MAP.set(language, new RegExp(language.replace(/\s+/g, '\\s+'), 'gi'));
-
-		// underscored version for each multi-word language
-		LANGUAGE_UNDERSCORED_MAP.set(language, language.replace(/\s+/g, '_'));
-	});
+	/**
+	 * Uses the text already typed, else the languages of the URL, else the languages
+	 * that were selected before the user visited another page.
+	 */
+	function initializeInput() {
+		if (!text.trim()) {
+			const previous = get(selectedLanguages).map((language) => language.name);
+			const names = initialLanguages.length ? initialLanguages : previous;
+			setText(names.map((name) => `${name}, `).join('')); // The comma ends the name (Tonga, Tongan)
+		}
+		processInput(true);
+	}
 
 	/**
-	 * Parses the input from the language bar and handles multi-word language names.
+	 * Replaces the text being typed with the suggestion
 	 *
-	 * @param input User input string
-	 * @returns Array of parsed language names
+	 * @param suggestion
 	 */
-	function parseLanguageInput(input: string): string[] {
-		let processedInput = input.toLowerCase();
+	function applySuggestion(suggestion: string) {
+		const { pendingStart } = parseLanguageInput(text, possibleLanguages);
+		setText(`${text.slice(0, pendingStart)}${suggestion} `);
+		processInput(true);
+		inputRef?.focus();
+	}
 
-		// Replace spaces with underscores in multi-word languages
-		for (const language of MULTI_WORD_LANGUAGES) {
-			const regex = LANGUAGE_REGEX_MAP.get(language);
-			const underscoredLang = LANGUAGE_UNDERSCORED_MAP.get(language);
-			processedInput = processedInput.replace(regex, underscoredLang);
+	/**
+	 * Changes the text of the input and places the cursor at the end
+	 *
+	 * @param newText
+	 */
+	function setText(newText: string) {
+		text = newText;
+		if (inputRef && inputRef.value !== newText) {
+			inputRef.value = newText;
+			if (document.activeElement === inputRef) {
+				inputRef.setSelectionRange(newText.length, newText.length);
+			}
+		}
+	}
+
+	/**
+	 * Reads the languages in the input and updates the suggestions, the badges and the map.
+	 *
+	 * @param canFormat false while the user deletes or edits in the middle of the text
+	 */
+	function processInput(canFormat: boolean) {
+		// Names not loaded yet: the input is processed as soon as they are
+		if (possibleLanguages.length === 0) return;
+
+		const parsed = parseLanguageInput(text, possibleLanguages);
+		invalidLanguages = parsed.invalid;
+
+		// Tidy up the text: commas and capital letters
+		if (canFormat && parsed.isComplete) {
+			setText(parsed.formatted);
 		}
 
-		// Split by space or comma
-		let languageNames: string[] = processedInput.split(/,|\s+/);
+		// The parent passes this text to the suggestions
+		dispatch('updateInputValue', parsed.pending);
 
-		// Post-process to restore multi-word languages and clean up
-		languageNames = languageNames
-			.map((term) => {
-				term = term.trim();
-				if (!term) return '';
-
-				for (const [language, underscoredLang] of LANGUAGE_UNDERSCORED_MAP.entries()) {
-					if (term === underscoredLang) {
-						return language;
-					}
-				}
-				return term;
-			})
-			.filter(Boolean);
-
-		return Array.from(languageNames);
+		// Wait a moment if the name can still become a longer one
+		clearTimeout(ambiguousTimer);
+		if (parsed.isAmbiguous && canFormat) {
+			ambiguousTimer = setTimeout(() => showLanguages(parsed.languages), AMBIGUOUS_NAME_DELAY);
+		} else {
+			showLanguages(parsed.languages);
+		}
 	}
 
 	/**
-	 * Fetches language data from the API and processes the returning data
-	 * @param languageNames Array of language names
+	 * Shows the languages on the map, after downloading the data that is still missing
+	 *
+	 * @param names
 	 */
-	async function fetchAndProcessLanguageData(languageNames: string[]) {
-		let languages = await requestHelper.fetchLanguageData(languageNames);
-
-		// Initialize the colors
-		ColoringHelper.assignColors(languages);
-
-		// Set languages in the store
-		selectedLanguages.set(languages);
-
-		previousRequestSet = new Set(languageNames);
-	}
-
-	/**
-	 * Formats language list with commas as separators and capitalizes each language
-	 * @param languages Array of language names
-	 * @returns Formatted string with comma separators, capitalized languages and trailing space
-	 */
-	function formatLanguagesWithCommas(languages: string[]): string {
-		return languages.map((lang) => stringHelper.capitalize(lang)).join(', ') + ' ';
-	}
-
-	/**
-	 * Processes the inputed language names, it updates the sets and determines the differences between them.
-	 */
-	function processInputedLanguages(newInput: string) {
-		
-		// Parse the input into language array
-		const parsedLanguages = parseLanguageInput(newInput);
-		const deduplicatedLanguagesSet = new Set(parsedLanguages);
-
-		// Last inputed word is valid language
-		let lastInputedIsValidLanguage = possibleLanguages.includes(parsedLanguages[parsedLanguages.length - 1].toLowerCase());
-
-		// Compare with previous set (not current set)
-		const isSetChanged = !setHelper.areSetsEqual(previousInputSet, deduplicatedLanguagesSet);
-
-		// Now update the current set
-		currentInputSet = deduplicatedLanguagesSet;
-		determineInvalidLanguages();
-
-		// No input or only invalid input
-		if (currentInputSet.size == 0 || currentInputSet.size == invalidLanguages.length) {
-			cleanLanguageStore([]);
-			previousRequestSet = new Set();
-			previousInputSet = new Set();
+	async function showLanguages(names: string[]) {
+		// Already on the map
+		if (names.join() === wantedLanguages?.join() && names.every((name) => languageCache.has(name))) {
 			return;
 		}
+		wantedLanguages = names;
 
-		// Get valid languages
-		validLanguages = Array.from(currentInputSet).filter((lang) =>
-			possibleLanguages.includes(lang.toLowerCase())
-		);
+		// Download the languages that are missing
+		if (names.some((name) => !languageCache.has(name))) {
+			const languages = await requestHelper.fetchLanguageData(names);
+			languages.forEach((language) => languageCache.set(language.name.toLowerCase(), language));
 
-		if (validLanguages.length > 0 && validLanguages.length > previousRequestSet.size) {
-			
-			let validSet = new Set(validLanguages);
-			
-			// unprocessed valid languages, call API
-			if (!setHelper.areSetsEqual(validSet, previousRequestSet) && (isSetChanged)) {
-				debouncedFetchLanguageData(validLanguages);
-			}
-
-			previousInputSet = validSet;
-			inputValue = formatLanguagesWithCommas(validLanguages);
-
-		} else if (validLanguages.length == previousRequestSet.size && lastInputedIsValidLanguage) {
-			inputValue = formatLanguagesWithCommas(validLanguages);
-
-		}else {
-			cleanLanguageStore(Array.from(currentInputSet));
+			// The input changed in the meantime
+			if (wantedLanguages !== names) return;
 		}
+
+		// Update the colors first, the map uses them when the store changes
+		const languages = names.flatMap((name) => languageCache.get(name) ?? []);
+		ColoringHelper.assignColors(languages);
+		selectedLanguages.set(languages);
 	}
 
 	/**
-	 * Update the language store to only keep languages whose names are in the passed array.
-	 *
-	 * @param languageNames
-	 */
-	function cleanLanguageStore(languageNames: string[]): void {
-		selectedLanguages.update((currentLanguages) => {
-			const filteredLanguages = currentLanguages.filter((lang) =>
-				languageNames.includes(lang.name.toLowerCase())
-			);
-
-			return filteredLanguages;
-		});
-	}
-
-	/**
-	 * Updates the input value and calls the debounced fetch function.
+	 * Processes every change made by the user
 	 *
 	 * @param {Event} event - Input event from the language input field.
 	 */
 	function onInput(event: Event): void {
-		let newInput = (event.target as HTMLInputElement).value;
+		const input = event.target as HTMLInputElement;
+		const cursor = input.selectionStart ?? input.value.length;
+		const isAtEnd = cursor === input.value.length;
 
-		// Store the raw value before any formatting
-		const rawInputLength = newInput.length;
-
-		// Detect deletion based on raw values, not formatted values
-		const isDeletingOperation = rawInputLength < previousInputLength;
-
-		// Clean invalid chars
-		const cleanedInput = newInput.replace(/[^\p{L}\s,-]/gu, '');
-		if (cleanedInput !== newInput) {
-			(event.target as HTMLInputElement).value = cleanedInput;
-			newInput = cleanedInput;
+		// Clean invalid chars and repeated spaces, without moving the cursor
+		const cleaned = cleanInput(input.value);
+		if (cleaned !== input.value) {
+			const newCursor = isAtEnd ? cleaned.length : cleanInput(input.value.slice(0, cursor)).length;
+			input.value = cleaned;
+			input.setSelectionRange(newCursor, newCursor);
 		}
 
-		// Extract the part being typed for suggestions
-		const parts = newInput.split(/,|\s+/);
-		realNewInput = parts[parts.length - 1].trim().toLowerCase();
-		dispatch('updateInputValue', realNewInput);
+		// Do not tidy up the text while the user deletes, it would undo the change
+		const isDeleting =
+			(event as InputEvent).inputType?.startsWith('delete') || cleaned.length < text.length;
+		text = cleaned;
 
-		// Skip processing on delete operations
-		if (isDeletingOperation) {
-			// Update the stored length AFTER determining deletion
-			previousInputLength = rawInputLength;
-			return;
-		}
-
-		// Process input normally for non-deletion operations
-		processInputedLanguages(newInput);
-
-		// Update previousInputLength AFTER all formatting is done
-		setTimeout(() => {
-			previousInputLength = inputValue.length;
-		}, 10);
+		processInput(isAtEnd && !isDeleting);
 	}
 </script>
 
 <input
 	bind:this={inputRef}
-	bind:value={inputValue}
+	autocomplete="off"
+	autocapitalize="off"
+	autocorrect="off"
+	spellcheck="false"
+	aria-label={placeholder}
 	on:input={onInput}
 	class="text-lg text-center bg-white border border-sky-300 focus:border-sky-500 border-2 shadow-md w-full mx-auto px-4 py-2 rounded-lg focus:outline-none"
 	{placeholder}

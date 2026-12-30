@@ -124,8 +124,8 @@
 	{/if}
 
 	<!-- Scrollable List -->
-	<div class="overflow-auto custom-scrollbar">
-		{#each languages as language}
+	<div>
+		{#each languages as language (language.name)}
 			<LanguageStats
 				{language}
 				{unMember}

@@ -43,11 +43,11 @@ describe('sitemap endpoint', () => {
 
     const sitemapConfig = vi.mocked(sitemap.response).mock.calls[0][0];
 
-    expect(sitemapConfig.origin).toBe('https://www.languagemap.world');
+    expect(sitemapConfig.origin).toBe('https://languagemap.world');
     expect(sitemapConfig.additionalPaths).toEqual(['/about']);
     expect(sitemapConfig.defaultChangefreq).toBe('monthly');
     expect(sitemapConfig.defaultPriority).toBe(0.7);
-    expect(sitemapConfig.paramValues['/[language]']).toEqual(['Esperanto', 'lojban']);
+    expect(sitemapConfig.paramValues['/[language]']).toEqual(['esperanto', 'lojban']);
     expect(sitemapConfig.paramValues['/country/[country]']).toEqual(['andorra', 'belize']);
   });
 

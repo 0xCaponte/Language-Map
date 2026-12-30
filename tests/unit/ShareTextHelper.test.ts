@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
-import { getLanguageCode, getShareText, getTweetLength } from '../../src/lib/helpers/ShareTextHelper';
+import { getShareText, getTweetLength } from '../../src/lib/helpers/ShareTextHelper';
+import { getLanguageCode } from '../../src/lib/helpers/LanguageCodes';
 
 const allNames: string[] = JSON.parse(readFileSync('static/data/languageMap.json', 'utf8')).map(
 	([name]: [string, unknown]) => name
@@ -10,7 +11,7 @@ describe('Share text', () => {
 	it('names the languages after "speak"', () => {
 		const text = getShareText(['english', 'spanish', 'haitian-creole'], '1,857,405,341', 121, '23');
 		expect(text).toBe(
-			"I can speak English, Spanish and Haitian Creole with 1,857,405,341 people in 121 countries - that's 23% of the world's population! 🌐🗺️🗣️ Explore where your languages connect you! #LanguageMap https://languagemap.world by @0xCaponte"
+			"I can speak English, Spanish and Haitian Creole with 1,857,405,341 people in 121 countries - that's 23% of the world's population! 🌐🗺️🗣️ Explore where your languages connect you! #LanguageMap https://languagemap.world/?lang=en,es,ht by @0xCaponte"
 		);
 	});
 

@@ -5,7 +5,10 @@
 	import WorldMap from '$lib/components/WorldMap.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { browser } from '$app/environment';
-	import { selectedCountry } from '$lib/store';
+	import { selectedCountry, selectedLanguages } from '$lib/store';
+	import { getLanguagePath, readLanguages } from '$lib/helpers/LanguageLinkHelper';
+	import { afterNavigate, replaceState } from '$app/navigation';
+	import type Language from '$lib/model/language';
 	import CountryLookupHelper from '$lib/helpers/CountryLookupHelper';
 
 	let possibleLanguages: string[] = [];
@@ -21,25 +24,53 @@
 
 	let lastAppliedCountrySlug: string | null = null;
 
+	// Languages for the language bar, from the page (/spanish) or from the address (/?lang=...)
+	let initialLanguages: string[] = defaultLanguage ? [defaultLanguage] : [];
+
+	// Keep the selected languages in the address, so that it can be shared or saved
+	let canChangeAddress = false; // Only after the page has opened
+	let hadLanguages = false;
+	afterNavigate(() => {
+		canChangeAddress = true;
+		updateAddress($selectedLanguages); // The Home link removes them from the address
+	});
+	$: if (canChangeAddress) updateAddress($selectedLanguages);
+
+	/**
+	 * Writes the selected languages to the address, without opening another page.
+	 * A country page keeps its own address.
+	 *
+	 * @param languages
+	 */
+	function updateAddress(languages: Language[]) {
+		// Nothing selected yet: the languages of the address are still loading
+		if (defaultCountrySlug || (languages.length === 0 && !hadLanguages)) return;
+		hadLanguages = true;
+
+		const path = getLanguagePath(languages.map(({ name }) => name));
+		if (path !== window.location.pathname + window.location.search) replaceState(path, {});
+	}
+
 	/**
 	 * Fetch the available language names and sets a listener for the areas currently active
 	 */
 	onMount(async () => {
 		if (browser) {
-			const response = await fetch('/api/languages');
-			if (response.ok) {
-				possibleLanguages = await response.json();
-				if (defaultLanguage) {
-					selectedSuggestion = defaultLanguage;
-				}
-			} else {
-				console.error('Failed to fetch language names');
-			}
+			// Also on a language page: Back can open /spanish for the address /?lang=es,fr
+			const languagesInAddress = readLanguages(window.location.search);
+			if (languagesInAddress.length) initialLanguages = languagesInAddress;
 
 			// Event listener for detecting clicks outside input area
 			document.addEventListener('click', handleOutsideActivity);
-			document.addEventListener('touchend', handleOutsideActivity);
+			document.addEventListener('touchend', handleOutsideActivity, { passive: true });
 			document.addEventListener('keydown', handleOutsideActivity);
+
+			const response = await fetch('/api/languages');
+			if (response.ok) {
+				possibleLanguages = await response.json();
+			} else {
+				console.error('Failed to fetch language names');
+			}
 		}
 	});
 
@@ -78,7 +109,7 @@
 	function handleOutsideActivity(event: any) {
 		const outside = !event.target.closest('.input-area');
 		if (outside) {
-			searchSuggestionsRef.clearSuggestions();
+			searchSuggestionsRef?.clearSuggestions();
 		}
 	}
 
@@ -115,10 +146,11 @@
 	</div>
 
 	<!-- Language Bar -->
-	<div class="input-area w-full mx-auto px-4 relative z-10">
+	<div class="input-area w-full mx-auto px-4 relative z-20">
 		<!-- Bound input to LanguageBar and listens for updates -->
 		<LanguageBar
 			{possibleLanguages}
+			{initialLanguages}
 			bind:selectedSuggestion
 			on:updateInputValue={updateInputValue}
 		/>
@@ -141,7 +173,7 @@
 		</div>
 
 		<!-- Communication Stats - independent scrolling -->
-		<div class="w-full pt-4 xl:pt-0 lg:w-1/4 xl:m-3 overflow-auto custom-scrollbar">
+		<div class="w-full pt-4 xl:pt-0 lg:w-1/4 xl:m-3 overflow-auto overscroll-contain custom-scrollbar">
 			<CommunicationStats />
 		</div>
 	</div>

@@ -26,6 +26,9 @@ All notable changes to the Language Map project will be documented in this file.
 - A country gets the colour of the selected language that most people speak there, and not of the first one typed.
 - Globe: about three times less calculation per frame
 - Globe fits the screen on a phone in landscape
+- Languages appear without the previous half-second wait, and are downloaded once per visit
+- The selection is kept when you visit the About page and come back with the Home link
+- Tab selects the highlighted suggestion, like Enter
 - On phones, a swipe on land turns the globe. To scroll the page, swipe outside the globe
 - The country data and the map come from the repository. The build and the site do not need R2 for them anymore
 - The five icons are part of the project now. An update of the icon package cannot change them anymore
@@ -37,6 +40,9 @@ All notable changes to the Language Map project will be documented in this file.
 - The total for several languages counts a person who speaks more than one of them only once (estimate per country). Two names for the same speakers, such as Persian and Farsi, count once
 - The world percentage uses the same populations as the countries. It was about 4% too low
 - The build works again with new versions of Vite (the data script used `vite-node`)
+- Search engines and shared links get `languagemap.world`, the main address. `www` redirects to it
+- Each page tells search engines its own address. Before, all of them gave the home page
+- The sitemap lists the language pages with their real address (all of them gave a 404)
 - Guinea-Bissau is a UN member and Vatican City is not
 - The search bar understands other names of the languages, such as Español, Deutsch, Mandarin or Tagalog.
 - Fast typing no longer loses letters or languages

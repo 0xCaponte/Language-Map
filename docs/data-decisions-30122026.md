@@ -118,7 +118,7 @@ mostly too low.
 
 1. Find a source, and check what it counts. Open the page, do not trust a search result.
 2. Change `countryData.json`. For a new language, also add its name to `LanguageDataLoadingHelper.ts`
-   and its code to `ShareTextHelper.ts`.
+   and its code to `LanguageCodes.ts`.
 3. Run `npm run preprocess` and `npm test`. They stop on missing data, duplicates and impossible numbers.
 4. Update the date on the About page (`dataUpdated`), and this file if a rule or an exception changes.
 

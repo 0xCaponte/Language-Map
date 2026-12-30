@@ -5,8 +5,12 @@
 	import { MetaTags } from 'svelte-meta-tags';
 	import Icon from '$lib/components/Icon.svelte';
 	import { onMount } from 'svelte';
+	import { page } from '$app/stores';
 
 	const currentYear = new Date().getFullYear();
+
+	// Address of this page for search engines and shared links
+	$: pageUrl = `https://languagemap.world${$page.url.pathname}`;
 
 	onMount(() => {
 		// Only used for statistics, no PII
@@ -20,9 +24,9 @@
 <MetaTags
 	title="Language Map 🗺️🗣️"
 	description="Your Languages, Your Map - Explore Where Your Languages Connect You!"
-	canonical="https://www.languagemap.world/"
+	canonical={pageUrl}
 	openGraph={{
-		url: 'https://www.languagemap.world',
+		url: pageUrl,
 		title: 'Language Map',
 		description: 'Your Languages, Your Map - Explore Where Your Languages Connect You!',
 		images: [

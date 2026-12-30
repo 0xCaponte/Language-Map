@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { ColoringHelper } from '$lib/helpers/ColoringHelper';
+	import { languageColors } from '$lib/store';
 	import { StringHelper } from '$lib/helpers/StringHelper';
 	import type Language from '$lib/model/language';
-	import { createEventDispatcher } from 'svelte';
 	import { getShareOfSpeakers } from '$lib/helpers/CountryDataHelper';
 	import { formatLanguagePercentage } from '$lib/helpers/CountryModalHelper';
 	import { selectCountry } from '$lib/helpers/CountrySelectionHelper';
@@ -14,11 +14,9 @@
 	export let active: boolean; // This accordion is active
 	export let onToggle: (id: string) => void;
 
-	const dispatch = createEventDispatcher();
-
 	// Reactive subscription to the store
 	let languageColor: string;
-	$: languageColor = ColoringHelper.getColorByLanguageName(language.name);
+	$: $languageColors, (languageColor = ColoringHelper.getColorByLanguageName(language.name));
 
 	const stringHelper = new StringHelper();
 
@@ -30,6 +28,7 @@
 	// Keydown for accordion
 	function handleAccordeonKeydown(event: KeyboardEvent) {
 		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault(); // Space would also scroll the page
 			handleAccordionClick();
 		}
 	}
@@ -42,6 +41,7 @@
 			<div
 				tabindex="0"
 				role="button"
+				aria-expanded={active}
 				on:click={() => onToggle(language.name)}
 				on:keydown={(event) => handleAccordeonKeydown(event)}
 				class="cursor-pointer flex justify-between items-center"

@@ -8,12 +8,12 @@ export const prerender = true;
 export const GET: RequestHandler = async () => {
  
   // Get all languages from the helper class and country slugs from the static data
-  let languageValues = LanguageDataLoadingHelper.DEFAULT_LANGUAGES.map(language => language.toString());
+  let languageValues = LanguageDataLoadingHelper.DEFAULT_LANGUAGES.map(language => language.toString().toLowerCase()); // the pages only exist in lower case
   const countryValues = await CountrySlugService.getAllCountrySlugs();
 
   // Create the sitemap with all routes
   return await sitemap.response({
-    origin: 'https://www.languagemap.world',
+    origin: 'https://languagemap.world',
     paramValues: { // pre-rendered routes
       '/[language]': languageValues,
       '/country/[country]': countryValues
