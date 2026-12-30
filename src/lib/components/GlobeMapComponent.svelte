@@ -264,7 +264,8 @@
 			event.stopPropagation();
 			event.preventDefault();
 		}
-		isTapped = !isDragging && event.detail > 0;
+		const isCountry = (event.target as Element).classList.contains('country-path');
+		isTapped = isCountry && !isDragging && event.detail > 0;
 		isDragging = false;
 	}
 

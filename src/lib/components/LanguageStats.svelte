@@ -3,6 +3,9 @@
 	import { StringHelper } from '$lib/helpers/StringHelper';
 	import type Language from '$lib/model/language';
 	import { createEventDispatcher } from 'svelte';
+	import { getShareOfSpeakers } from '$lib/helpers/CountryDataHelper';
+	import { formatLanguagePercentage } from '$lib/helpers/CountryModalHelper';
+	import { selectCountry } from '$lib/helpers/CountrySelectionHelper';
 	import Icon from './Icon.svelte';
 
 	// Properties that can be customized
@@ -64,13 +67,15 @@
 			</div>
 			<!-- Second Row: Countries and Speakers Information -->
 			<div class="flex flex-col">
-				<div class="flex flex-nowrap py-1">
-					<span class="whitespace-nowrap">
+				<div class="flex flex-wrap gap-x-1 py-1">
+					<span>
 						🗺️{language.statistics.getCountries(unMember)}{#if language.hasNonUNCountries()}<span
 								class="text-gray-500 cursor-help"
-								title="Includes non-UN member countries"
-								aria-label="Includes non-UN member countries">*</span
+								title="Non-UN member countries are in the list, but not in the totals"
+								aria-label="Non-UN member countries are in the list, but not in the totals">*</span
 							>{/if}
+					</span>
+					<span>
 						🗣️{stringHelper.formatNumber(language.statistics.getSpeakers(unMember))}
 					</span>
 				</div>
@@ -80,6 +85,12 @@
 				<ul>
 					{#each language.countries as country}
 						<li class="list-item">
+							<!-- Opens the country, as a click on the map does -->
+							<button
+								type="button"
+								class="w-full rounded px-1 py-1 text-left hover:bg-gray-100"
+								on:click={() => selectCountry(country.countryId)}
+							>
 							<span class="emoji-flag" style="font-family: 'FlagEmoji';">
 								{country.flag}
 							</span>
@@ -89,6 +100,13 @@
 									aria-label="Non-UN member country">*</span
 								>{/if}:
 							<span>{stringHelper.formatNumber(country.getSpeakers(language.name))}</span>
+							<!-- Part of the country that speaks the language -->
+							<span class="text-xs text-gray-500 whitespace-nowrap"
+								>({formatLanguagePercentage(
+									getShareOfSpeakers(country, [language.name])
+								)}%)</span
+							>
+							</button>
 						</li>
 					{/each}
 				</ul>

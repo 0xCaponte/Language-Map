@@ -3,6 +3,11 @@
  * data for a language.
  */
 
+// Sum of the country populations in countryData.json, so that all languages together give 100%.
+// A test compares both numbers with the data.
+export const UN_POPULATION = 8254084201;
+export const TOTAL_POPULATION = 8278762991;
+
 class Statistics {
 	
 	// Properties
@@ -51,8 +56,9 @@ class Statistics {
 	 * @returns
 	 */
 	getWorldPercentage(unMember: boolean): number {
-		let speakers : number = unMember ? this.totalUNSpeakers  : this.totalSpeakers;
-		return speakers * 100 / 8085627000;
+		return unMember
+			? (this.totalUNSpeakers * 100) / UN_POPULATION
+			: (this.totalSpeakers * 100) / TOTAL_POPULATION;
 	}
 
 	/**

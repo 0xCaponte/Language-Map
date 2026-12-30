@@ -17,6 +17,7 @@ All notable changes to the Language Map project will be documented in this file.
 - Population of all countries updated to the estimates of the United Nations for 2026 (it was from about 2020)
 - Zimbabwe: the 11 small official languages have their real or estimated share and not 5% each. Khoisan has fewer than 20 speakers
 - Each new language has its own page, and a test compares the pages with the data
+- The share text names the selected languages when they fit in a tweet (codes if the names are too long)
 - Very small percentages show as "<0.1%" and not as "0%"
 - About 200 percentages updated from censuses, statistics offices and other official or reputable sources
 - Globe: drag from any point, also from land. It follows the finger and keeps spinning after a flick
@@ -33,8 +34,18 @@ All notable changes to the Language Map project will be documented in this file.
 - The build checks the data and stops if it is wrong
 
 ### Bug Fixes
+- The total for several languages counts a person who speaks more than one of them only once (estimate per country). Two names for the same speakers, such as Persian and Farsi, count once
+- The world percentage uses the same populations as the countries. It was about 4% too low
 - The build works again with new versions of Vite (the data script used `vite-node`)
 - Guinea-Bissau is a UN member and Vatican City is not
+- The search bar understands other names of the languages, such as Español, Deutsch, Mandarin or Tagalog.
+- Fast typing no longer loses letters or languages
+- Deleting a language from the search bar removes it from the map
+- Tok Pisin, Hiri Motu, Tongan and Kriolu can be selected. All names also work with spaces
+- Unfinished words are no longer marked as errors
+- A country that shares several of the selected languages is counted once
+- A tap on a suggestion no longer selects it twice, and scrolling over it no longer selects it
+- The stats panel no longer covers a part of the suggestions
 - A failed download of the country data is tried again
 
 ## Version 0.2 (2025)

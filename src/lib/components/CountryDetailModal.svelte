@@ -1,8 +1,9 @@
 <script lang="ts">
         import { onDestroy, tick } from 'svelte';
         import { Modal } from 'flowbite-svelte';
-        import { selectedCountry } from '$lib/store';
         import { fitToZoom } from '$lib/helpers/ZoomHelper';
+        import { languageColors, selectedCountry, selectedLanguages } from '$lib/store';
+        import { getShareOfSpeakers } from '$lib/helpers/CountryDataHelper';
         import type Country from '$lib/model/country';
         import {
                 formatLanguagePercentage,
@@ -17,6 +18,24 @@
 
         $: country = $selectedCountry;
         $: open = Boolean(country);
+
+        // Selected languages, and how many people here speak at least one of them
+        $: selectedNames = $selectedLanguages.map(({ name }) => name.toLowerCase());
+        $: shareOfSpeakers = country ? getShareOfSpeakers(country, selectedNames) : 0;
+
+        /**
+         * Finds the color of a language, if the user selected it
+         *
+         * @param languageName
+         * @param colors colors of the selected languages
+         * @returns the color, or undefined
+         */
+        function getColor(languageName: string, colors: Map<string, string>): string | undefined {
+                const selected = $selectedLanguages.find(
+                        ({ name }) => name.toLowerCase() === languageName.toLowerCase()
+                );
+                return selected && colors.get(selected.name);
+        }
 
         let lastActiveElement: HTMLElement | SVGElement | null = null; // A country is an SVGElement
 
@@ -117,6 +136,24 @@
                                 </div>
                         </section>
 
+                        <!-- Can I talk here? Only if the user selected languages -->
+                        {#if selectedNames.length > 0}
+                                <p class="rounded-lg bg-sky-50 px-4 py-3 text-center text-sm sm:text-base text-gray-900">
+                                        {#if shareOfSpeakers > 0}
+                                                💬 You can talk to about
+                                                <span class="font-semibold">
+                                                        {formatLanguagePercentage(
+                                                                shareOfSpeakers >= 0.01
+                                                                        ? Math.round(shareOfSpeakers * 100) / 100
+                                                                        : shareOfSpeakers
+                                                        )}%
+                                                </span> of the people here
+                                        {:else}
+                                                Your languages are not among the main languages here
+                                        {/if}
+                                </p>
+                        {/if}
+
                         <section class="space-y-4" aria-label="Languages spoken">
                                 <h4 class="flex items-center gap-2 text-base font-semibold text-gray-900">
                                         <span aria-hidden="true">🗣️</span>
@@ -127,6 +164,7 @@
                                 {:else}
                                         <ul class="space-y-4">
                                                 {#each country.languages as language (language.language)}
+                                                        {@const color = getColor(language.language, $languageColors)}
                                                         <li
                                                                 class="border-b border-gray-200 pb-4 last:border-none text-sm sm:text-base"
                                                         >
@@ -134,6 +172,15 @@
                                                                         class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
                                                                 >
                                                                         <span class="font-medium text-gray-900">
+                                                                                <!-- Mark the languages that the user speaks -->
+                                                                                {#if color}
+                                                                                        <span
+                                                                                                class="inline-block h-2.5 w-2.5 rounded-full mr-1"
+                                                                                                style="background-color: {color};"
+                                                                                                role="img"
+                                                                                                aria-label="You speak"
+                                                                                        ></span>
+                                                                                {/if}
                                                                                 {language.language}:
                                                                         </span>
                                                                         <span class="pl-5 sm:pl-0 sm:text-right text-gray-700">

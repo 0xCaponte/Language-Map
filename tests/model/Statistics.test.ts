@@ -1,5 +1,6 @@
 import { describe, test, expect } from 'vitest';
-import Statistics from '$lib/model/statistics';
+import Statistics, { TOTAL_POPULATION, UN_POPULATION } from '$lib/model/statistics';
+import countryData from '../../src/lib/server/resources/countryData.json';
 import { mockStatistics } from '../unit/mockData';
 
 describe('Statistics', () => {
@@ -50,8 +51,8 @@ describe('Statistics', () => {
             const stats = new Statistics(mockData);
             const percentage = stats.getWorldPercentage(true);
             
-            // 404281350 * 100 / 8085627000 = ~5%
-            expect(percentage).toBeCloseTo(5, 1);
+            // 404281350 * 100 / 8254084201 = ~4.898%
+            expect(percentage).toBeCloseTo(4.898, 2);
         });
         
         test('should calculate total percentage correctly', () => {
@@ -59,10 +60,17 @@ describe('Statistics', () => {
             const stats = new Statistics(mockData);
             const percentage = stats.getWorldPercentage(false);
             
-            // 600000000 * 100 / 8085627000 = ~7.42%
-            expect(percentage).toBeCloseTo(7.42, 2);
+            // 600000000 * 100 / 8278762991 = ~7.247%
+            expect(percentage).toBeCloseTo(7.247, 2);
         });
         
+        test('should divide by the populations in the country data', () => {
+            const sum = (list: { population: number }[]) => list.reduce((n, c) => n + c.population, 0);
+
+            expect(TOTAL_POPULATION).toBe(sum(countryData));
+            expect(UN_POPULATION).toBe(sum(countryData.filter((c) => c.unMember)));
+        });
+
         test('should handle zero speakers', () => {
             const stats = new Statistics(mockStatistics.zeros);
             const percentage = stats.getWorldPercentage(false);

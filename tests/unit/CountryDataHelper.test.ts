@@ -1,7 +1,10 @@
 import { describe, test, expect, beforeEach } from 'vitest';
 import { CountryDataHelper } from '$lib/helpers/CountryDataHelper';
 import { mockLanguages } from './mockData';
-import type Language from '$lib/model/language';
+import Language from '$lib/model/language';
+import Country from '$lib/model/country';
+import Statistics from '$lib/model/statistics';
+import languageMap from '../../static/data/languageMap.json';
 
 describe('CountryDataHelper', () => {
     let countryDataHelper: CountryDataHelper;
@@ -92,6 +95,64 @@ describe('CountryDataHelper', () => {
             expect(summary.statistics.numberOfUNCountries).toBe(4); // All except Taiwan
         });
         
+        test('should count a country shared by several languages only once', () => {
+            const [english, spanish] = testLanguages;
+            const copy = new Country({ ...english.countries[0] });
+            const shared = new Language('other', spanish.statistics, [copy]);
+
+            const summary = countryDataHelper.getLanguageSummary([english, shared]);
+
+            expect(summary.statistics.numberOfCountries).toBe(english.countries.length);
+            expect(summary.statistics.numberOfUNCountries).toBe(english.countries.length);
+        });
+
+        test('should count a person who speaks several of the languages once', () => {
+            const country = new Country({
+                commonName: 'Example', unMember: true, population: 1000,
+                languages: [
+                    { language: 'German', percentage: 0.75, notes: '' },
+                    { language: 'French', percentage: 0.7, notes: '' },
+                    { language: 'Italian', percentage: 0.2, notes: '' }
+                ]
+            });
+            const [german, french, italian] = ['german', 'french', 'italian'].map(
+                (name) => new Language(name, new Statistics(0, 1, 0, 1), [country])
+            );
+            const speakers = (...languages: Language[]) =>
+                countryDataHelper.getLanguageSummary(languages).statistics.totalSpeakers;
+
+            expect(speakers(german)).toBeCloseTo(750);
+            expect(speakers(german, french)).toBeCloseTo(925); // 25% x 30% = 7.5% speak neither
+            expect(speakers(german, french, italian)).toBeCloseTo(940); // 7.5% x 80% = 6%
+        });
+
+        test('should count two names for the same speakers once', () => {
+            const data = new Map(languageMap as unknown as [string, Language][]);
+            const speakers = (...names: string[]) =>
+                countryDataHelper.getLanguageSummary(
+                    names.map((name) => new Language(name, data.get(name)!.statistics, data.get(name)!.countries))
+                ).statistics.totalSpeakers;
+
+            expect(speakers('persian', 'farsi')).toBeCloseTo(speakers('persian'));
+            expect(speakers('german', 'swiss german')).toBeCloseTo(speakers('german'));
+            // Malay is also spoken outside Indonesia
+            const indonesia = data.get('malay')!.countries.find((c) => c.commonName === 'Indonesia')!;
+            const malayInIndonesia = indonesia.population * 0.97;
+            expect(speakers('malay', 'indonesian')).toBeCloseTo(
+                speakers('malay') + speakers('indonesian') - malayInIndonesia, 0
+            );
+        });
+
+        test('should keep the full number for each language alone', () => {
+            (languageMap as unknown as [string, Language][]).forEach(([name, data]) => {
+                const language = new Language(name, new Statistics(data.statistics), data.countries);
+                const { statistics } = countryDataHelper.getLanguageSummary([language]);
+
+                expect(statistics.totalSpeakers, name).toBeCloseTo(data.statistics.totalSpeakers, 0);
+                expect(statistics.totalUNSpeakers, name).toBeCloseTo(data.statistics.totalUNSpeakers, 0);
+            });
+        });
+
         test('should handle empty languages array', () => {
             const summary = countryDataHelper.getLanguageSummary([]);
             

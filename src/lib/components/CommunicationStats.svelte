@@ -3,6 +3,7 @@
 	import { CountryDataHelper } from '$lib/helpers/CountryDataHelper';
 	import { StringHelper } from '$lib/helpers/StringHelper';
 	import { ColoringHelper } from '$lib/helpers/ColoringHelper';
+	import { getShareText } from '$lib/helpers/ShareTextHelper';
 
 	import LanguageStats from '$lib/components/LanguageStats.svelte';
 	import type Language from '$lib/model/language';
@@ -46,17 +47,8 @@
 
 	// Reactive subscription to the store
 	let languages: Language[];
-	$: (languages = $selectedLanguages), updateTotals();
+	$: languages = $selectedLanguages;
 	$: totals = countryDataHelper.getLanguageSummary(languages);
-
-	/**
-	 * Recalculate the total values based on the currently selected languages
-	 */
-	function updateTotals() {
-		if (!languages) return;
-		const filteredLanguages = countryDataHelper.getFilteredCountries(languages, unMember);
-		totals = countryDataHelper.getLanguageSummary(filteredLanguages);
-	}
 
 	/**
 	 * Share communication stats on twitter
@@ -67,9 +59,13 @@
 			'Your Languages, Your Map 🌐🗺️🗣️ Explore Where Your Languages Connect You! #LanguageMap https://languagemap.world by @0xCaponte';
 
 		// Message for non 0 statistics
-		if (!Number.isNaN(parseInt(speakers)) && parseInt(speakers) > 0) {
-			const countryText = countries === 1 ? 'country' : 'countries';
-			tweetText = `I can speak with ${speakers} people in ${countries} ${countryText} - that's ${worldPercentage}% of the world's population! 🌐🗺️🗣️ Explore where your languages connect you! #LanguageMap https://languagemap.world by @0xCaponte`;
+		if (totals.statistics.getSpeakers(unMember) > 0) {
+			tweetText = getShareText(
+				languages.map((language) => language.name),
+				speakers,
+				countries,
+				worldPercentage
+			);
 		}
 
 		const encodedTweet = encodeURIComponent(tweetText);
@@ -85,13 +81,13 @@
 		<p class="font-semibold text-ms text-center">Communication Stats:</p>
 
 		<!-- Content centered within the div -->
-		<div class="flex justify-center space-x-2 py-1">
+		<div class="flex flex-wrap justify-center gap-x-2 py-1">
 			<div>
 				<span
 					>🗺️{countries}{#if nonUnCountries}<span
 							class="text-gray-500 cursor-help"
-							title="Includes non-UN member countries"
-							aria-label="Includes non-UN member countries">*</span
+							title="Non-UN member countries are in the list, but not in the totals"
+							aria-label="Non-UN member countries are in the list, but not in the totals">*</span
 						>
 					{/if}</span
 				>
@@ -102,10 +98,11 @@
 			</div>
 		</div>
 
-		<!-- Share Button, positioned with some horizontal space from the right -->
+		<!-- Share Button, to the right of the title, so that it never covers the numbers -->
 		<button
 			on:click={shareOnTwitter}
-			class="absolute right-4 top-1/2 transform -translate-y-1/2 twitter-share-button"
+			class="absolute right-0 top-4 twitter-share-button"
+			aria-label="Share on X (Twitter)"
 		>
 			<Icon name="share-nodes" size="md" />
 		</button>
