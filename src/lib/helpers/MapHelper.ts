@@ -3,20 +3,20 @@
  */
 
 import type Language from '$lib/model/language';
-import { json } from 'd3-fetch';
 import { feature, mesh } from 'topojson-client';
 import { ColoringHelper } from './ColoringHelper';
 
 export class MapHelper {
 	/**
-	 * Fetches topo json from own api
+	 * Fetches the topo json of the world map, a static file of the site
 	 *
-	 * @param apiUrl
+	 * @param url
 	 * @returns
 	 */
-	public static async fetchMapData(apiUrl = '/api/world') {
-		const world = await json(apiUrl);
-		return world;
+	public static async fetchMapData(url = '/data/countries-110m.json') {
+		const response = await fetch(url);
+		if (!response.ok) throw new Error(`Failed to load the map: ${response.status}`);
+		return await response.json();
 	}
 
 	/**

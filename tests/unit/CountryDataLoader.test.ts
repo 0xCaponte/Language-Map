@@ -1,10 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import CountryDataLoader from '$lib/server/helpers/CountryDataLoader';
 import Country from '$lib/model/country';
 import Language from '$lib/model/language';
-
-// Mock fetch
-global.fetch = vi.fn();
 
 const mockCountryData = [
   {
@@ -33,17 +31,9 @@ const mockCountryData = [
 ];
 
 describe('CountryDataLoader', () => {
-  it('should load and parse country data correctly', async () => {
-    const response = {
-      ok: true,
-      json: () => Promise.resolve(mockCountryData),
-    };
-    global.fetch.mockResolvedValue(response);
-
+  it('should load and parse country data correctly', () => {
     const loader = new CountryDataLoader();
-    await loader.loadAndParseCountryDataJson();
-
-    expect(fetch).toHaveBeenCalledWith('https://r2.languagemap.world/resources/countryData.json');
+    loader.populateMaps(mockCountryData as any);
 
     // Check countryMap
     expect(loader.countryMap.size).toBe(2);
@@ -59,21 +49,17 @@ describe('CountryDataLoader', () => {
     expect(loader.languageMap.get('elbonian')?.statistics.numberOfUNCountries).toBe(0);
   });
 
-  it('should handle fetch errors gracefully', async () => {
-    const response = {
-      ok: false,
-      statusText: 'Not Found',
-    };
-    global.fetch.mockResolvedValue(response);
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
+  it('the data files of the site match the source files', () => {
+    const read = (file: string) => JSON.parse(readFileSync(file, 'utf-8'));
     const loader = new CountryDataLoader();
-    await loader.loadAndParseCountryDataJson();
+    loader.populateMaps(read('src/lib/server/resources/countryData.json'));
+    const plain = (map: Map<string, unknown>) => JSON.parse(JSON.stringify([...map]));
 
-    expect(loader.countryMap.size).toBe(0);
-    expect(loader.languageMap.size).toBe(0);
-    expect(consoleErrorSpy).toHaveBeenCalled();
-
-    consoleErrorSpy.mockRestore();
+    // If this fails, run "npm run preprocess"
+    expect(read('static/data/countryMap.json')).toEqual(plain(loader.countryMap));
+    expect(read('static/data/languageMap.json')).toEqual(plain(loader.languageMap));
+    expect(read('static/data/countries-110m.json')).toEqual(
+      read('src/lib/server/resources/countries-110m.json')
+    );
   });
 });

@@ -3,7 +3,7 @@
 	"version": "0.0.2",
 	"private": true,
 	"scripts": {
-		"preprocess": "vite-node ./scripts/PreprocessCountryData.ts",
+		"preprocess": "node ./scripts/preprocess.mjs",
 		"dev": "vite dev",
 		"full-dev": "npm run preprocess && vite dev",
 		"build": "npm run preprocess && vite build",
@@ -32,7 +32,6 @@
 		"eslint-plugin-svelte": "^2.35.1",
 		"flowbite": "^2.2.1",
 		"flowbite-svelte": "^0.48.4",
-		"flowbite-svelte-icons": "2.0.2",
 		"jsdom": "^26.0.0",
 		"postcss": "^8.4.33",
 		"postcss-load-config": "^5.0.2",
@@ -44,7 +43,6 @@
 		"svelte-meta-tags": "^4.2.0",
 		"tailwind-scrollbar": "^3.0.5",
 		"tailwindcss": "^3.4.1",
-		"ts-node": "^10.9.2",
 		"typescript": "^5.3.3",
 		"vite": "^6.2.0",
 		"vitest": "^3.0.8",
@@ -52,10 +50,7 @@
 	},
 	"type": "module",
 	"dependencies": {
-		"d3": "^7.8.5",
 		"d3-geo": "^3.1.0",
-		"geojson": "^0.5.0",
-		"node-fetch": "^3.3.2",
 		"topojson-client": "^3.1.0"
 	}
 }

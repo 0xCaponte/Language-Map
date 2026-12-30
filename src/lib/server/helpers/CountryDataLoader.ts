@@ -1,6 +1,6 @@
 /**
- * @fileoverview Helper Class to load, parse and give shape to the country
- *  and language data from the countryData.json
+ * @fileoverview Helper Class to give shape to the country and language data from the
+ *  countryData.json. Only used during the build (scripts/PreprocessCountryData.ts).
  */
 
 import Country from '$lib/model/country';
@@ -20,29 +20,10 @@ class CountryDataLoader {
 	}
 
 	/**
-	 * Loads and parses the country data JSON from the server resources.
-	 * Populates the country and language hash maps with the parsed data.
-	 */
-	async loadAndParseCountryDataJson(): Promise<void> {
-		try {
-			const jsonUrl = 'https://r2.languagemap.world/resources/countryData.json';
-
-			const response = await fetch(jsonUrl);
-			if (!response.ok) {
-				throw new Error(`Failed to fetch Country Json data: ${response.statusText}`);
-			}
-			const data: CountryData[] = await response.json();
-			this.populateMaps(data);
-		} catch (error) {
-			console.error('Error loading JSON data:', error);
-		}
-	}
-
-	/**
 	 * Iterates over the parsed country data to populate the country and language hash maps.
 	 * @param data - An array of country data objects.
 	 */
-	private populateMaps(data: CountryData[]): void {
+	public populateMaps(data: CountryData[]): void {
 		data.forEach((item) => {
 			this.populateCountryMap(item);
 			const country = this.countryMap.get(item.name.common);

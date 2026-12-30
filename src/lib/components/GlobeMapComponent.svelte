@@ -6,7 +6,7 @@
         import type Language from '$lib/model/language';
         import { MapHelper } from '$lib/helpers/MapHelper';
         import { onMount } from 'svelte';
-        import { ReplyOutline } from 'flowbite-svelte-icons';
+        import Icon from './Icon.svelte';
         import CountryLookupHelper from '$lib/helpers/CountryLookupHelper';
         import { tick } from 'svelte';
 
@@ -141,14 +141,18 @@
 
 	<!-- Rotation icons -->
 	<div class="icons">
-		<ReplyOutline
+		<Icon
+			name="reply"
+			size={null}
 			color="darkgray"
-			class="w-4 h-4 sm:w-6 sm:h-6 md:w-8 h-8"
+			class="w-4 sm:w-6 sm:h-6 md:w-8 h-8"
 			style="transform: rotate(230deg);"
 		/>
-		<ReplyOutline
+		<Icon
+			name="reply"
+			size={null}
 			color="darkgray"
-			class="w-4 h-4 sm:w-6 sm:h-6 md:w-8 h-8"
+			class="w-4 sm:w-6 sm:h-6 md:w-8 h-8"
 			style="transform: rotate(50deg);"
 		/>
 	</div>

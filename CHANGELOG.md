@@ -2,6 +2,18 @@
 
 All notable changes to the Language Map project will be documented in this file.
 
+## Unreleased
+
+### Improvements
+- The country data and the map come from the repository. The build and the site do not need R2 for them anymore
+- The five icons are part of the project now. An update of the icon package cannot change them anymore
+- Four packages that were not needed are gone (`d3`, `node-fetch`, `geojson`, `ts-node`). The map still uses `d3-geo`
+- Node 26 (`.node-version`) and locked package versions (`package-lock.json`), so that each build uses the same tools
+- The build checks the data and stops if it is wrong
+
+### Bug Fixes
+- The build works again with new versions of Vite (the data script used `vite-node`)
+
 ## Version 0.2 (2025)
 
 ### Features

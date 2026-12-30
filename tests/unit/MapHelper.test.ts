@@ -1,15 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MapHelper } from '$lib/helpers/MapHelper';
 import { ColoringHelper } from '$lib/helpers/ColoringHelper';
-import * as d3Fetch from 'd3-fetch';
 import Language from '$lib/model/language';
 import Country from '$lib/model/country';
 import * as topojson from 'topojson-client';
-
-// Mock d3-fetch
-vi.mock('d3-fetch', () => ({
-  json: vi.fn(),
-}));
 
 // Mock ColoringHelper
 vi.mock('$lib/helpers/ColoringHelper', () => ({
@@ -44,11 +38,15 @@ const mockChina = new Country({ countryId: '156', commonName: 'China' });
 
 describe('MapHelper', () => {
     describe('fetchMapData', () => {
-        it('should fetch map data from the API', async () => {
-            d3Fetch.json.mockResolvedValue(mockWorld);
-            const data = await MapHelper.fetchMapData();
-            expect(d3Fetch.json).toHaveBeenCalledWith('/api/world');
-            expect(data).toEqual(mockWorld);
+        it('should fetch the static map file', async () => {
+            const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => mockWorld });
+            vi.stubGlobal('fetch', fetchMock);
+            expect(await MapHelper.fetchMapData()).toEqual(mockWorld);
+            expect(fetchMock).toHaveBeenCalledWith('/data/countries-110m.json');
+
+            fetchMock.mockResolvedValue({ ok: false, status: 500 });
+            await expect(MapHelper.fetchMapData()).rejects.toThrow('500');
+            vi.unstubAllGlobals();
         });
     });
 

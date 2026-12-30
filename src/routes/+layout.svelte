@@ -3,7 +3,7 @@
 	import '../app.css';
 
 	import { MetaTags } from 'svelte-meta-tags';
-	import { TwitterSolid, GlobeOutline } from 'flowbite-svelte-icons';
+	import Icon from '$lib/components/Icon.svelte';
 	import { onMount } from 'svelte';
 
 	const currentYear = new Date().getFullYear();
@@ -91,7 +91,7 @@
 				class="flex flex-col lg:flex-row items-center justify-center lg:justify-between space-y-2 lg:space-y-0 lg:space-x-2"
 			>
 				<a href="https://caponte.io" target="_blank" class="block lg:mb-0">
-					<GlobeOutline size="lg" />
+					<Icon name="globe" size="lg" />
 				</a>
 				<p class="text-xs">© {currentYear} All Rights Reserved.</p>
 			</div>
@@ -104,7 +104,7 @@
 					class="flex items-center font-semibold border shadow-md rounded-xl justify-center px-4 py-2 lg:justify-end"
 					style="height:35px; width: auto;"
 				>
-					<TwitterSolid size="md" /> @0xCaponte
+					<Icon name="twitter" size="md" /> @0xCaponte
 				</a>
 			</div>
 		</div>
@@ -137,14 +137,14 @@
 					class="flex items-center font-semibold border shadow-md rounded-xl justify-center px-2 py-2"
 					style="height:35px; width: 150px;"
 				>
-					<TwitterSolid size="md" /> @0xCaponte
+					<Icon name="twitter" size="md" /> @0xCaponte
 				</a>
 			</div>
 
 			<!-- Second Row: Globe and Copyright Notice -->
 			<div class="flex justify-center items-center w-full">
 				<a href="https://caponte.io" target="_blank" class="block">
-					<GlobeOutline size="md" />
+					<Icon name="globe" size="md" />
 				</a>
 				<p class="text-xs">© {currentYear} All Rights Reserved.</p>
 			</div>

@@ -5,7 +5,7 @@
 
 	import LanguageStats from '$lib/components/LanguageStats.svelte';
 	import type Language from '$lib/model/language';
-	import { ShareNodesSolid } from 'flowbite-svelte-icons';
+	import Icon from './Icon.svelte';
 
 	let countryDataHelper = new CountryDataHelper();
 	const stringHelper = new StringHelper();
@@ -100,7 +100,7 @@
 			on:click={shareOnTwitter}
 			class="absolute right-4 top-1/2 transform -translate-y-1/2 twitter-share-button"
 		>
-			<ShareNodesSolid size="md" />
+			<Icon name="share-nodes" size="md" />
 		</button>
 	</div>
 

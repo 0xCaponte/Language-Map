@@ -46,6 +46,19 @@ To run the tests and see a detailed coverage report in your terminal, use:
 npx vitest run --coverage
 ```
 
+## Country Data
+
+The data of the site is in the repository:
+
+- `src/lib/server/resources/countryData.json`: countries, population and languages
+- `src/lib/server/resources/countries-110m.json`: shapes of the map
+
+To change the data, edit the file and commit it. Each build runs `npm run preprocess`, which checks the data and creates
+the files in `static/data`. Do not edit those by hand. The build stops if a value is missing, has the wrong type or appears twice. It cannot know if a number is true.
+
+Cloudflare has no disk while the site runs, so the site never reads these files directly. It serves the files in `static/data`.
+R2 is only used for the preview picture of shared links (`og.png`).
+
 ## Running Locally
 
 To run the project locally using the auto adapter, simply start the development server:
