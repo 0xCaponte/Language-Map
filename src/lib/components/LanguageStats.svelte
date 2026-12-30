@@ -67,7 +67,13 @@
 			</div>
 			<!-- Second Row: Countries and Speakers Information -->
 			<div class="flex flex-col">
-				<div class="flex flex-wrap gap-x-1 py-1">
+				<!-- Read aloud by screen readers -->
+				<p class="sr-only">
+					{language.statistics.getCountries(unMember)} countries,
+					{stringHelper.formatNumber(language.statistics.getSpeakers(unMember))} speakers
+				</p>
+
+				<div aria-hidden="true" class="flex flex-wrap gap-x-1 py-1">
 					<span>
 						🗺️{language.statistics.getCountries(unMember)}{#if language.hasNonUNCountries()}<span
 								class="text-gray-500 cursor-help"

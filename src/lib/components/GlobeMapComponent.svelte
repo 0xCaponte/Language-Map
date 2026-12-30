@@ -320,7 +320,7 @@
 				/>
 			{/each}
 
-                        <!--Countries -->
+                        <!--Countries. The Tab key skips them, the lists of the languages open them too -->
                         {#each countries as country, index}
                                 {@const fillColor = MapHelper.getCountryFillColor(country.id, languages)}
                                 {@const isDefaultFill = !fillColor || fillColor === 'none'}
@@ -336,9 +336,9 @@
                                         data-country-id={country.id}
                                         data-country-name={country.properties?.name}
                                         role="button"
-                                        tabindex="0"
+                                        tabindex="-1"
                                         aria-pressed={activeCountryId === country.id}
-                                        aria-label={country.properties?.name ?? `Country ${country.id}`}
+                                        aria-label={MapHelper.getCountryLabel(country.id, country.properties?.name ?? `Country ${country.id}`, languages)}
                                         on:click={(event) => onCountryClick(event, country.id)}
                                         on:keydown={(event) => onCountryKeydown(event, country.id)}
                                 />
@@ -362,9 +362,9 @@
 					data-country-id={country.id}
 					data-country-name={country.name}
 					role="button"
-					tabindex="0"
+					tabindex="-1"
 					aria-pressed={activeCountryId === country.id}
-					aria-label={country.name}
+					aria-label={MapHelper.getCountryLabel(country.id, country.name, languages)}
 					on:click={(event) => onDotClick(event, country.id)}
 					on:keydown={(event) => onCountryKeydown(event, country.id)}
 				/>

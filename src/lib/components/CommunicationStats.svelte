@@ -80,8 +80,16 @@
 	<div class="relative sticky top-0 z-10 p-4 bg-white mx-auto lg:w-auto lg:max-w-4xl">
 		<p class="font-semibold text-ms text-center">Communication Stats:</p>
 
+		<!-- Read aloud by screen readers when the languages change -->
+		<p class="sr-only" role="status">
+			{#if languages.length > 0}
+				You can speak with {speakers} people in {countries}
+				{countries === 1 ? 'country' : 'countries'}, {worldPercentage}% of the world
+			{/if}
+		</p>
+
 		<!-- Content centered within the div -->
-		<div class="flex flex-wrap justify-center gap-x-2 py-1">
+		<div aria-hidden="true" class="flex flex-wrap justify-center gap-x-2 py-1">
 			<div>
 				<span
 					>🗺️{countries}{#if nonUnCountries}<span

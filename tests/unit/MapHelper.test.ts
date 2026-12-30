@@ -136,3 +136,13 @@ describe('MapHelper', () => {
         });
     });
 });
+
+describe('getCountryLabel', () => {
+	it('names the selected languages of the country for screen readers', () => {
+		const language = (name: string, ids: string[]) =>
+			({ name, hasCountryById: (id: string) => ids.includes(id) }) as unknown as Language;
+		const languages = [language('english', ['124']), language('french', ['124', '250'])];
+		expect(MapHelper.getCountryLabel('124', 'Canada', languages)).toBe('Canada: English, French');
+		expect(MapHelper.getCountryLabel('076', 'Brazil', languages)).toBe('Brazil');
+	});
+});

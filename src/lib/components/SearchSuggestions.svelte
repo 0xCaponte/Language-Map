@@ -97,6 +97,14 @@
 	});
 </script>
 
+<!-- Read aloud by screen readers: the highlighted suggestion -->
+<p class="sr-only" role="status">
+	{#if displayedSuggestions[focusedIndex]}
+		{stringHelper.capitalize(displayedSuggestions[focusedIndex])}, suggestion {focusedIndex + 1} of
+		{Math.min(displayedSuggestions.length, 5)}, press Enter to add it
+	{/if}
+</p>
+
 {#if displayedSuggestions.length > 0}
 	<ul
 		class="bg-white border border-gray-200 divide-y divide-gray-200 shadow-md rounded-bl-lg rounded-br-lg"

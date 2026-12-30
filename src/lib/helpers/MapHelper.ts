@@ -5,6 +5,7 @@
 import type Language from '$lib/model/language';
 import { feature, mesh } from 'topojson-client';
 import { ColoringHelper } from './ColoringHelper';
+import { StringHelper } from './StringHelper';
 
 export class MapHelper {
 	/**
@@ -94,6 +95,21 @@ export class MapHelper {
 		return countryInLanguages
 			? ColoringHelper.getColorByCountryId(countryId)
 			: ColoringHelper.getDefaultColor();
+	}
+
+	/**
+	 * Name of a country for screen readers, with the selected languages that people speak there
+	 *
+	 * @param countryId
+	 * @param name of the country
+	 * @param languages selected languages
+	 * @returns for example "Canada: English, French"
+	 */
+	public static getCountryLabel(countryId: string, name: string, languages: Language[]): string {
+		const spoken = languages
+			.filter((language) => language.hasCountryById(countryId))
+			.map((language) => new StringHelper().capitalize(language.name));
+		return spoken.length ? `${name}: ${spoken.join(', ')}` : name;
 	}
 
 	/**

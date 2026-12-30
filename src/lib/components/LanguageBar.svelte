@@ -194,9 +194,11 @@
 />
 
 <!-- Helper and Invalid Input Badges -->
-<div class="flex flex-col items-center mt-2" style="min-height: 1.5rem;">
+<!-- role="status": screen readers read the unknown words aloud -->
+<div class="flex flex-col items-center mt-2" style="min-height: 1.5rem;" role="status">
 	{#if invalidLanguages.length > 0}
 		<div class="flex flex-wrap justify-center gap-2">
+			<span class="sr-only">Unknown language:</span>
 			{#each invalidLanguages as invalidLang}
 				<Badge color="red">{invalidLang}</Badge>
 			{/each}
