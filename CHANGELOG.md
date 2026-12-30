@@ -5,6 +5,7 @@ All notable changes to the Language Map project will be documented in this file.
 ## Unreleased
 
 ### Improvements
+- Easier to tap a country next to a small one, such as Switzerland: the page zooms up to 10 times on a phone, and the dots are smaller and cover less when zoomed
 - On a phone, the country window opens at its normal size when the page is zoomed
 - A click on a country in the list of a language opens it, as on the map
 - The more people speak the language in a country, the stronger is the colour. A small key explains it

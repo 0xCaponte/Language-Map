@@ -10,6 +10,7 @@
 		onMapPress
 	} from '$lib/helpers/CountrySelectionHelper';
 	import { SMALL_COUNTRIES } from '$lib/helpers/SmallCountries';
+	import { getDotRadius, pageZoom } from '$lib/helpers/ZoomHelper';
 
 	export let worldData: any;
 	export let languages: Language[];
@@ -88,7 +89,7 @@
 		<circle
 			cx={country.x}
 			cy={country.y}
-			r="3"
+			r={getDotRadius(2.6, $pageZoom)}
 			fill={fillColor === 'none' ? '#ffffff' : fillColor}
 			stroke={activeCountryId === country.id ? '#1d4ed8' : '#000'}
 			stroke-width={activeCountryId === country.id ? 2 : 1}

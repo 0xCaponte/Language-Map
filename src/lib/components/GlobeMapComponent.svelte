@@ -13,6 +13,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { geoCentroid } from 'd3-geo';
 	import { SMALL_COUNTRIES } from '$lib/helpers/SmallCountries';
+	import { getDotRadius, pageZoom } from '$lib/helpers/ZoomHelper';
 	import Icon from './Icon.svelte';
 
 	export let worldData: any;
@@ -38,7 +39,7 @@
 	const countryPaths: SVGPathElement[] = [];
 	const tapAreas: SVGCircleElement[] = [];
 	const dots: SVGEllipseElement[] = [];
-	const DOT_RADIUS = 7;
+	const DOT_RADIUS = 6;
 	const drawnShapes: string[] = [];
 
 	const rotation = new GlobeRotation();
@@ -47,7 +48,7 @@
 	let lastFrameTime = 0;
 
 	// Drag state
-	const DRAG_THRESHOLD = 6; // px, a shorter movement is a tap
+	const DRAG_THRESHOLD = 6; // px on the screen, a shorter movement is a tap
 	let pointerId: number | null = null;
 	let isDragging = false;
 	let last = { x: 0, y: 0 };
@@ -71,6 +72,7 @@
 		bordersPath.setAttribute('d', shapes.border());
 
 		// Dots of the small countries, hidden on the other side of the globe
+		const dotRadius = getDotRadius(DOT_RADIUS, $pageZoom);
 		SMALL_COUNTRIES.forEach(({ position }, index) => {
 			const point = shapes.point(position);
 			for (const circle of [tapAreas[index], dots[index]]) {
@@ -84,7 +86,8 @@
 			// A dot lies flat on the globe like the countries, so it gets thinner towards the horizon
 			const [x, y, facing] = point;
 			const angle = (Math.atan2(y - center, x - center) * 180) / Math.PI;
-			dots[index].setAttribute('rx', (DOT_RADIUS * facing).toFixed(1));
+			dots[index].setAttribute('rx', (dotRadius * facing).toFixed(1));
+			dots[index].setAttribute('ry', dotRadius.toFixed(1));
 			dots[index].setAttribute(
 				'transform',
 				`rotate(${angle.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`
@@ -113,6 +116,9 @@
 		draw();
 		if (isCoasting) requestDraw();
 	}
+
+	// Draw the dots again when the page is zoomed
+	$: if (svg && $pageZoom) requestDraw();
 
 	// Turn to the languages that the user adds
 	let shownLanguages: string[] = [];
@@ -217,7 +223,7 @@
 
 		// Short movements are part of a tap
 		if (!isDragging) {
-			if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+			if (Math.hypot(dx, dy) * $pageZoom < DRAG_THRESHOLD) return;
 			isDragging = true;
 			last = { x: event.clientX, y: event.clientY };
 			rotation.grab(event.timeStamp);
@@ -352,8 +358,6 @@
 				{@const fillColor = MapHelper.getCountryFillColor(country.id, languages)}
 				<ellipse
 					bind:this={dots[index]}
-					rx={DOT_RADIUS}
-					ry={DOT_RADIUS}
 					fill={fillColor === 'none' ? '#ffffff' : fillColor}
 					stroke={activeCountryId === country.id ? '#1d4ed8' : '#000'}
 					stroke-width={activeCountryId === country.id ? 2 : 1}
