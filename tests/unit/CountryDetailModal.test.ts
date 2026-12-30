@@ -17,6 +17,12 @@ describe('Country detail modal helpers', () => {
                 expect(formatPopulation(331002651)).toBe('331,002,651');
         });
 
+        it('shows very small percentages as less than 0.1', () => {
+                expect(formatLanguagePercentage(0.000001, 'en-US')).toBe('<0.1');
+                expect(formatLanguagePercentage(0.001, 'en-US')).toBe('0.1');
+                expect(formatLanguagePercentage(0, 'en-US')).toBe('0');
+        });
+
         it('formats language summaries with speaker counts and percentages', () => {
                 const speakers = formatSpeakers(0.795, 331002651);
                 const percentage = formatLanguagePercentage(0.795);

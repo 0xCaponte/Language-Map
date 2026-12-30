@@ -18,13 +18,18 @@ export function formatSpeakers(
 }
 
 export function formatLanguagePercentage(percentage: number, locale: string = browserLocale()): string {
-        const value = Math.round(percentage * 1000) / 10;
+        const rounded = Math.round(percentage * 1000) / 10;
+        // Too small for one decimal: show "<0.1" and not "0"
+        const isTiny = percentage > 0 && rounded === 0;
+        const value = isTiny ? 0.1 : rounded;
         const hasDecimal = !Number.isInteger(value);
 
-        return new Intl.NumberFormat(locale, {
+        const formatted = new Intl.NumberFormat(locale, {
                 maximumFractionDigits: 1,
                 minimumFractionDigits: hasDecimal ? 1 : 0
         }).format(value);
+
+        return isTiny ? `<${formatted}` : formatted;
 }
 
 export function getUnBadgeLabel(isMember: boolean): string {

@@ -103,6 +103,10 @@ Create a launch.json in the .vscode folder and paste the following configuration
         ]
     }
 
+## Language data
+
+How the numbers were chosen, and which sources are accepted: [docs/data-decisions-30122026.md](docs/data-decisions-30122026.md).
+
 ## Deploying to Cloudflare Pages
 
 To prepare your application for deployment on Cloudflare Pages, you need to set an environment variable to switch to the Cloudflare Pages adapter. This can be done in two ways:

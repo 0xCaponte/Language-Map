@@ -187,7 +187,25 @@ export class LanguageDataLoadingHelper {
         "Azerbaijani",
         "Tetum",
         "Persian",
-        "Farsi"
+        "Farsi",
+        "Sindhi",
+        "Saraiki",
+        "Frisian",
+        "Zhuang",
+        "Gujarati",
+        "Kannada",
+        "Odia",
+        "Malayalam",
+        "Assamese",
+        "Luganda",
+        "Soninke",
+        "Songhay",
+        "Senufo",
+        "Welsh",
+        "Tatar",
+        "Chechen",
+        "Nigerian-Pidgin",
+        "Trinidadian-Creole"
     ];
 
 }

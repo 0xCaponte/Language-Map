@@ -1,5 +1,55 @@
 <script lang="ts">
 	import { AccordionItem, Accordion } from 'flowbite-svelte';
+
+	// Change this date with each update of the language data
+	const dataUpdated = '30 December 2026';
+
+	const sources = [
+		{ label: 'Population', links: [['United Nations (2026)', 'https://population.un.org/wpp/']] },
+		{ label: 'General country data', links: [['restcountries.com', 'https://restcountries.com']] },
+		{ label: 'Flags', links: [['Noto-Emoji', 'https://github.com/googlefonts/noto-emoji']] },
+		{
+			label: 'Language institutions',
+			links: [
+				['Instituto Cervantes', 'https://cvc.cervantes.es/lengua/anuario/'],
+				['OIF', 'https://www.francophonie.org'],
+				['OEI', 'https://oei.int']
+			]
+		},
+		{
+			label: 'Censuses and statistics offices. Ex',
+			links: [
+				['Finland', 'https://stat.fi'],
+				['Latvia', 'https://stat.gov.lv']
+			]
+		},
+		{
+			label: 'Surveys',
+			links: [
+				['Eurobarometer', 'https://europa.eu/eurobarometer/surveys/detail/2979'],
+				['Afrobarometer', 'https://www.afrobarometer.org']
+			]
+		},
+		{
+			label: 'Reference works',
+			links: [
+				['CIA World Factbook (saved copy)', 'https://github.com/factbook/factbook.json'],
+				['Ethnologue', 'https://www.ethnologue.com'],
+				['Université Laval', 'https://axl.cefan.ulaval.ca'],
+				['Cultural Atlas', 'https://culturalatlas.sbs.com.au'],
+				['World Atlas', 'https://www.worldatlas.com'],
+				['Statista', 'https://www.statista.com'],
+				['Translators Without Borders', 'https://translatorswithoutborders.org']
+			]
+		},
+		{
+			label: 'Wikipedia pages. Ex',
+			links: [
+				['South Africa', 'https://en.wikipedia.org/wiki/Languages_of_South_Africa'],
+				['Spanish', 'https://en.wikipedia.org/wiki/Spanish_language']
+			]
+		}
+	];
 </script>
 
 <div class="px-4">
@@ -37,8 +87,9 @@
 				<div>
 					<p>
 						The Language Map is not aimed to be ultra-precise, but rather a simple and entertaining
-						reference. As such, the numbers presented are estimates based on multiple free online
-						data sources.
+						reference. As such, the numbers presented are estimates based on the latest official
+						sources available, such as censuses and national statistics offices, or on other reliable
+						sources when there is no official number.
 					</p>
 
 					<br />
@@ -48,94 +99,70 @@
 						<li>
 							The languages of a country are primarily the official ones. However, in some cases
 							they also include widely spoken, de facto languages, and lingua francas used by a
-							significant part of the population.
+							significant part of the population. This also includes non-official languages spoken by
+							most of the population (around 70% or more), such as English in the Netherlands.
 						</li>
 
 						<li>
 							In certain cases, it was not possible to determine a clear percentage of speakers, and
-							values had to be determined based on rough estimates or interpretations of the
-							available sources.
+							values had to be determined by combining and interpreting multiple sources, or based
+							on rough estimates.
 						</li>
+
+						<li>
+							The sources are from different years and count speakers in different ways. Some include
+							everyone able to hold a conversation, while others only include those who speak the
+							language at home or can read it. Therefore, the numbers are a best effort and their
+							accuracy cannot be guaranteed.
+						</li>
+
+						<li>
+							Languages spoken by less than 1% of the population are generally left out, unless they
+							are official or sign languages.
+						</li>
+					</ul>
+
+					<br />
+					<p>Last update of the language data: {dataUpdated}.</p>
+				</div>
+			</AccordionItem>
+			<AccordionItem>
+				<span slot="header">How are multilingual people counted?</span>
+
+				<div>
+					<p>
+						To avoid counting the same person multiple times, once for each language that they speak
+						and that you selected, we try to calculate the overlap between the languages by
+						using the number of people who do not speak them.
+					</p>
+					<br />
+					<p>
+						For example, if 75% of a country speak German and 70% speak French, out of 100 people:
+					</p>
+					<br />
+					<ul class="list-[circle] px-10">
+						<li>25 do not speak German (100 − 75).</li>
+						<li>30 do not speak French (100 − 70).</li>
+						<li>About 8 speak neither (30% of 25).</li>
+						<li>You can talk to about 92 (100 − 8).</li>
 					</ul>
 				</div>
 			</AccordionItem>
 			<AccordionItem>
 				<span slot="header">Statistics Data Sources</span>
 
-				<div>
-					<ul class="list-[circle] px-10">
+				<ul class="list-[circle] px-10">
+					{#each sources as { label, links }}
 						<li>
-							General country data: <a
-								class="font-semibold text-sky-500"
-								href="https://restcountries.com"
-								target="_blank">restcountries.com</a
-							>
+							{label}:
+							{#each links as [name, url], i}{i > 0 ? ', ' : ''}<a
+									class="font-semibold text-sky-500"
+									href={url}
+									target="_blank">{name}</a
+								>{/each}
 						</li>
-
-						<li>
-							Flags by <a
-								class="font-semibold text-sky-500"
-								href="https://github.com/googlefonts/noto-emoji"
-								target="_blank">Noto-Emoji</a
-							>
-						</li>
-
-						<li>
-							Language data compiled from:
-							<ul class="list-disc px-5">
-								<li>
-									<a
-										class="font-semibold text-sky-500"
-										href="https://www.cia.gov/the-world-factbook/field/languages/"
-										target="_blank">CIA World Factbook</a
-									>
-								</li>
-								<li>
-									<a
-										class="font-semibold text-sky-500"
-										href="https://www.worldatlas.com/"
-										target="_blank">World Atlas</a
-									>
-								</li>
-								<li>
-									<a
-										class="font-semibold text-sky-500"
-										href="https://culturalatlas.sbs.com.au"
-										target="_blank">Cultural Atlas</a
-									>
-								</li>
-								<li>
-									<a
-										class="font-semibold text-sky-500"
-										href="https://www.statista.com"
-										target="_blank">Statista</a
-									>
-								</li>
-								<li>
-									<a
-										class="font-semibold text-sky-500"
-										href="https://translatorswithoutborders.org"
-										target="_blank">Translators Without Borders</a
-									>
-								</li>
-								<li>
-									Wikipedia Country Pages. Ex: <a
-										class="font-semibold text-sky-500"
-										href="https://en.wikipedia.org/wiki/Languages_of_Fiji"
-										target="_blank">Fiji</a
-									>
-								</li>
-								<li>
-									Wikipedia Language Pages. Ex: <a
-										class="font-semibold text-sky-500"
-										href="https://en.wikipedia.org/wiki/Geographical_distribution_of_French_speakers"
-										target="_blank">French Language</a
-									>
-								</li>
-							</ul>
-						</li>
-					</ul>
-				</div>
+					{/each}
+				</ul>
 			</AccordionItem>
 			<AccordionItem>
 				<span slot="header">Map Data Sources</span>
@@ -150,15 +177,15 @@
 						class="font-semibold text-sky-500"
 						href="https://www.un.org/en/about-us/member-states"
 						target="_blank">UN Member States</a
-					> (as of December 2023).
+					>.
 				</p>
 			</AccordionItem>
 			<AccordionItem>
 				<span slot="header">Are all sign languages the same?</span>
 				<p>
 					No, each country generally has its own sign language, and some regions even have multiple.
-					However, for the sake of simplification, we grouped them together. Also, this is not a complete list, as there are many
-					unique sign languages worldwide.
+					However, for the sake of simplification, we grouped them together. Also, this is not a
+					complete list, as there are many unique sign languages worldwide.
 				</p>
 			</AccordionItem>
 		</Accordion>
