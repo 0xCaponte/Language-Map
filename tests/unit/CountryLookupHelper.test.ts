@@ -107,4 +107,15 @@ describe('CountryLookupHelper', () => {
 
                 expect(country).toBeNull();
         });
+
+        it('tries again after a failed download', async () => {
+                const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, status: 500 }).mockResolvedValueOnce({
+                        ok: true,
+                        json: async () => [['Spain', { commonName: 'Spain', countryId: '724', population: 1, languages: [] }]]
+                });
+                global.fetch = fetchMock;
+
+                expect(await CountryLookupHelper.getCountryById('724')).toBeNull();
+                expect((await CountryLookupHelper.getCountryById('724'))?.commonName).toBe('Spain');
+        });
 });

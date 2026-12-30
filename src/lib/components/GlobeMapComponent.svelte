@@ -1,121 +1,330 @@
 <script lang="ts">
-        import { geoOrthographic, geoPath } from 'd3-geo';
-        import { drag } from 'd3-drag';
-        import { select } from 'd3-selection';
-        import { selectedCountry, selectedLanguages } from '$lib/store';
-        import type Language from '$lib/model/language';
-        import { MapHelper } from '$lib/helpers/MapHelper';
-        import { onMount } from 'svelte';
-        import Icon from './Icon.svelte';
-        import CountryLookupHelper from '$lib/helpers/CountryLookupHelper';
-        import { tick } from 'svelte';
+	import { selectedCountry } from '$lib/store';
+	import type Language from '$lib/model/language';
+	import { MapHelper } from '$lib/helpers/MapHelper';
+	import { GlobeRotation } from '$lib/helpers/GlobeRotation';
+	import { GlobeShapes } from '$lib/helpers/GlobeShapes';
+	import {
+		onCountryClick,
+		onCountryKeydown,
+		onDotClick,
+		onMapPress
+	} from '$lib/helpers/CountrySelectionHelper';
+	import { onDestroy, onMount } from 'svelte';
+	import { geoCentroid } from 'd3-geo';
+	import { SMALL_COUNTRIES } from '$lib/helpers/SmallCountries';
+	import Icon from './Icon.svelte';
 
 	export let worldData: any;
 	export let languages: Language[];
 
-        // Reactive code to update the map colors based on the languages
-        $: $selectedLanguages, MapHelper.updateCountries(countries, languages);
-
-        let activeCountryId: string | null = null;
-        $: activeCountryId = $selectedCountry?.countryId ?? null;
+	let activeCountryId: string | null = null;
+	$: activeCountryId = $selectedCountry?.countryId ?? null;
 
 	// Calculate Globe Radious
-	let padding = 50;
-	let viewBoxSize = 960;
-	let diameter = viewBoxSize - 2 * padding;
-	let radius = diameter / 2;
+	const padding = 50;
+	const viewBoxSize = 960;
+	const radius = (viewBoxSize - 2 * padding) / 2;
+	const center = viewBoxSize / 2;
 
 	// Map setup & rendering
-	let projection = geoOrthographic()
-		.scale(radius)
-		.translate([viewBoxSize / 2, viewBoxSize / 2]);
+	const countries = MapHelper.processCountries(worldData);
+	const shapes = new GlobeShapes(countries, MapHelper.processBorders(worldData), radius, center);
 
-	let path = geoPath().projection(projection);
-	let rotation = [0, 0, 0]; // Initial rotation
-	let sphere = { type: 'Sphere' }; // Globe Outline
+	// The shapes are written straight to the page, at most once per frame.
+	// Colors and selection stay in the template, so they do not run while the globe turns.
+	let svg: SVGSVGElement;
+	let bordersPath: SVGPathElement;
+	const countryPaths: SVGPathElement[] = [];
+	const tapAreas: SVGCircleElement[] = [];
+	const dots: SVGEllipseElement[] = [];
+	const DOT_RADIUS = 7;
+	const drawnShapes: string[] = [];
 
-        let countries = MapHelper.processCountries(worldData);
-        let borders = MapHelper.processBorders(worldData);
+	const rotation = new GlobeRotation();
+	let frame = 0;
+	let isCoasting = false;
+	let lastFrameTime = 0;
 
-        // Reactive code to update on map dragging
-        $: if (projection) {
-		projection.rotate(rotation);
-		path = geoPath().projection(projection);
+	// Drag state
+	const DRAG_THRESHOLD = 6; // px, a shorter movement is a tap
+	let pointerId: number | null = null;
+	let isDragging = false;
+	let last = { x: 0, y: 0 };
+
+	/**
+	 * Draws the globe with the current rotation
+	 */
+	function draw() {
+		shapes.rotate(rotation.longitude, rotation.tilt);
+
+		// Countries, only if their shape changed
+		countryPaths.forEach((element, index) => {
+			const shape = shapes.country(index);
+			if (shape !== drawnShapes[index]) {
+				element.setAttribute('d', shape);
+				element.style.visibility = shape ? '' : 'hidden'; // The Tab key skips the other side of the globe
+			}
+			drawnShapes[index] = shape;
+		});
+
+		bordersPath.setAttribute('d', shapes.border());
+
+		// Dots of the small countries, hidden on the other side of the globe
+		SMALL_COUNTRIES.forEach(({ position }, index) => {
+			const point = shapes.point(position);
+			for (const circle of [tapAreas[index], dots[index]]) {
+				circle.style.display = point ? '' : 'none';
+				if (!point) continue;
+				circle.setAttribute('cx', point[0].toFixed(1));
+				circle.setAttribute('cy', point[1].toFixed(1));
+			}
+			if (!point) return;
+
+			// A dot lies flat on the globe like the countries, so it gets thinner towards the horizon
+			const [x, y, facing] = point;
+			const angle = (Math.atan2(y - center, x - center) * 180) / Math.PI;
+			dots[index].setAttribute('rx', (DOT_RADIUS * facing).toFixed(1));
+			dots[index].setAttribute(
+				'transform',
+				`rotate(${angle.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})`
+			);
+		});
 	}
 
 	/**
-	 * Calculates the rotation of the globe when the user drags on the map
+	 * Asks for a new frame, unless one is already on its way
+	 */
+	function requestDraw() {
+		if (!frame) frame = requestAnimationFrame(onFrame);
+	}
+
+	/**
+	 * Moves the globe if it is spinning or turning, and draws it
+	 *
+	 * @param time ms, given by the browser
+	 */
+	function onFrame(time: number) {
+		frame = 0;
+		if (isCoasting) {
+			isCoasting = rotation.coast(Math.min(time - lastFrameTime, 64));
+			lastFrameTime = time;
+		}
+		draw();
+		if (isCoasting) requestDraw();
+	}
+
+	// Turn to the languages that the user adds
+	let shownLanguages: string[] = [];
+	$: if (svg) turnToNewLanguage(languages);
+
+	/**
+	 * Finds the place of a country on the globe
+	 *
+	 * @param countryId
+	 * @returns longitude and latitude, or undefined if the map does not have it
+	 */
+	function placeOf(countryId: string | undefined): number[] | undefined {
+		const country = countries.find(({ id }: any) => id === countryId);
+		if (country) return geoCentroid(country);
+		return SMALL_COUNTRIES.find(({ id }) => id === countryId)?.position;
+	}
+
+	/**
+	 * Turns the globe to the language that was added last: to its country with the most speakers,
+	 * unless that country is already in view.
+	 *
+	 * @param current selected languages
+	 */
+	function turnToNewLanguage(current: Language[]) {
+		const added = current.filter(({ name }) => !shownLanguages.includes(name)).pop();
+		shownLanguages = current.map(({ name }) => name);
+		if (!added || pointerId !== null) return;
+
+		// Country with the most speakers that has a place on the map
+		const main = [...added.countries]
+			.sort((a, b) => b.getSpeakers(added.name) - a.getSpeakers(added.name))
+			.map(({ countryId }) => placeOf(countryId))
+			.find(Boolean);
+		if (main && !rotation.shows(main)) turnTo(main);
+	}
+
+	// Turn to the country that the user opens
+	let isTapped = false;
+	$: if (svg) turnToSelectedCountry(activeCountryId);
+
+	/**
+	 * Turns the globe to a country opened by its address (/country/malta) or with the keyboard.
+	 * After a tap the globe stays where it is, because the country is already in view.
+	 *
+	 * @param countryId
+	 */
+	function turnToSelectedCountry(countryId: string | null) {
+		if (!countryId) return;
+		const place = placeOf(countryId);
+		if (place && !isTapped) turnTo(place);
+		isTapped = false;
+	}
+
+	/**
+	 * Starts the turn of the globe to a place
+	 *
+	 * @param place longitude and latitude
+	 */
+	function turnTo(place: number[]) {
+		rotation.turnTo(place);
+
+		// Without animation if the user asked the device for less movement
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) rotation.coast(Infinity);
+
+		isCoasting = true;
+		lastFrameTime = performance.now();
+		requestDraw();
+	}
+
+	/**
+	 * A finger or the mouse button goes down on the globe
 	 *
 	 * @param event
 	 */
-	function dragged(event: { dx: number; dy: number }) {
-		const dx = event.dx;
-		const dy = event.dy;
-		const currentRotation = projection.rotate();
-		const radius = projection.scale();
-		const scale = 360 / (2 * Math.PI * radius);
+	function onPointerDown(event: PointerEvent) {
+		onMapPress(event);
+		if (!event.isPrimary) pointerId = null; // Two fingers zoom the page, they do not turn the globe
+		if (pointerId !== null || !event.isPrimary || event.button !== 0) return;
+		pointerId = event.pointerId;
+		isDragging = isCoasting; // A tap on a spinning globe only stops it
+		isCoasting = false;
+		last = { x: event.clientX, y: event.clientY };
+		rotation.grab(event.timeStamp);
+	}
 
-		rotation = [
-			currentRotation[0] + dx * scale,
-			currentRotation[1] - dy * scale,
-			currentRotation[2]
-		];
+	/**
+	 * Turns the globe with the finger or the mouse
+	 *
+	 * @param event
+	 */
+	function onPointerMove(event: PointerEvent) {
+		if (event.pointerId !== pointerId) return;
+		if (event.pointerType === 'mouse' && event.buttons === 0) {
+			// The button was released outside the globe
+			pointerId = null;
+			isDragging = false;
+			return;
+		}
 
-		projection.rotate(rotation);
+		const dx = event.clientX - last.x;
+		const dy = event.clientY - last.y;
+
+		// Short movements are part of a tap
+		if (!isDragging) {
+			if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+			isDragging = true;
+			last = { x: event.clientX, y: event.clientY };
+			rotation.grab(event.timeStamp);
+		}
+
+		// Keep following the finger outside the globe
+		if (!svg.hasPointerCapture(event.pointerId)) svg.setPointerCapture(event.pointerId);
+		if (last.x === event.clientX && last.y === event.clientY) return;
+
+		// Degrees per pixel, so that the globe stays under the finger at any size
+		const box = svg.getBoundingClientRect();
+		const pixelRadius = (radius * Math.min(box.width, box.height)) / viewBoxSize;
+		const degrees = 180 / (Math.PI * pixelRadius);
+		rotation.move(dx * degrees, -dy * degrees, event.timeStamp);
+		last = { x: event.clientX, y: event.clientY };
+		requestDraw();
+	}
+
+	/**
+	 * The finger is lifted. After a drag the globe keeps spinning for a moment.
+	 *
+	 * @param event
+	 */
+	function onPointerEnd(event: PointerEvent) {
+		if (event.pointerId !== pointerId) return;
+		pointerId = null;
+		if (!isDragging || event.type === 'pointercancel') return;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+		// Keep spinning after a flick
+		rotation.release(event.timeStamp);
+		isCoasting = true;
+		lastFrameTime = performance.now();
+		requestDraw();
+	}
+
+	/**
+	 * The browser sends a click after a drag. It must not open the country.
+	 *
+	 * @param event
+	 */
+	function onClickCapture(event: MouseEvent) {
+		if (isDragging && event.detail > 0) {
+			event.stopPropagation();
+			event.preventDefault();
+		}
+		isTapped = !isDragging && event.detail > 0;
+		isDragging = false;
+	}
+
+	/**
+	 * Browsers do not apply touch-action to the shapes inside an SVG, so the page is kept still here.
+	 * A touch on the empty corners has the SVG itself as target and scrolls the page.
+	 *
+	 * @param event
+	 */
+	function onTouchMove(event: TouchEvent) {
+		const isOneFinger = event.touches.length === 1; // Two fingers zoom
+		if (isOneFinger && event.target !== svg && event.cancelable) event.preventDefault();
 	}
 
 	onMount(() => {
-		const globe = select('.globe-path');
-
-		// Define drag behavior
-		const dragHandler = drag().on(
-			'drag',
-			(event: { sourceEvent: { target: any }; dx: number; dy: number }) => {
-				dragged({ dx: event.dx, dy: event.dy });
-			}
-		);
-
-		// Apply the drag behavior
-                dragHandler(globe);
-        });
-
-        async function handleCountrySelection(countryId: string | undefined) {
-                const country = await CountryLookupHelper.getCountryById(countryId);
-
-                if (country) {
-                        selectedCountry.set(country);
-                        await tick();
-                }
-        }
-
-        function onCountryClick(event: MouseEvent, countryId: string | undefined) {
-                event.stopPropagation();
-                if (event.currentTarget instanceof SVGPathElement) {
-                        event.currentTarget.focus();
-                }
-                handleCountrySelection(countryId);
-        }
-
-        function onCountryKeydown(event: KeyboardEvent, countryId: string | undefined) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        handleCountrySelection(countryId);
-                }
-        }
+		draw();
+		svg.addEventListener('touchmove', onTouchMove, { passive: false });
+	});
+	onDestroy(() => {
+		if (frame) cancelAnimationFrame(frame);
+	});
 </script>
 
 <div class="container">
 	<div class="svg-container">
-		<svg width="100%" height="100%" viewBox="0 0 960 960" preserveAspectRatio="xMidYMid meet">
+		<!-- svelte-ignore a11y_no_static_element_interactions a11y_click_events_have_key_events -->
+		<svg
+			bind:this={svg}
+			width="100%"
+			height="100%"
+			viewBox="0 0 960 960"
+			preserveAspectRatio="xMidYMid meet"
+			class="globe"
+			on:pointerdown={onPointerDown}
+			on:pointermove={onPointerMove}
+			on:pointerup={onPointerEnd}
+			on:pointercancel={onPointerEnd}
+			on:click|capture={onClickCapture}
+		>
 			<!-- Globe outline with transparent fill -->
-			<path d={path(sphere)} fill="rgba(0,0,0,0)" stroke="#000" class="globe-path" />
+			<circle cx={center} cy={center} r={radius} fill="rgba(0,0,0,0)" stroke="#000" class="globe-path" />
+
+			<!-- Small countries: a larger area to tap, below the other countries -->
+			{#each SMALL_COUNTRIES as country, index}
+				<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+				<circle
+					bind:this={tapAreas[index]}
+					r="20"
+					fill="transparent"
+					class="country-path"
+					on:click={(event) => onDotClick(event, country.id)}
+				/>
+			{/each}
 
                         <!--Countries -->
-                        {#each countries as country}
+                        {#each countries as country, index}
                                 {@const fillColor = MapHelper.getCountryFillColor(country.id, languages)}
                                 {@const isDefaultFill = !fillColor || fillColor === 'none'}
                                 <path
-                                        d={path(country)}
+                                        bind:this={countryPaths[index]}
                                         fill={isDefaultFill ? '#ffffff' : fillColor}
                                         fill-opacity={isDefaultFill ? 0.01 : 1}
                                         pointer-events="fill"
@@ -135,7 +344,30 @@
                         {/each}
 
                         <!--Borders -->
-                        <path d={path(borders)} fill="none" stroke="#1f2933" stroke-width="0.7" pointer-events="none" />
+                        <path bind:this={bordersPath} fill="none" stroke="#1f2933" stroke-width="0.7" pointer-events="none" />
+
+			<!-- Small countries -->
+			{#each SMALL_COUNTRIES as country, index}
+				{@const fillColor = MapHelper.getCountryFillColor(country.id, languages)}
+				<ellipse
+					bind:this={dots[index]}
+					rx={DOT_RADIUS}
+					ry={DOT_RADIUS}
+					fill={fillColor === 'none' ? '#ffffff' : fillColor}
+					stroke={activeCountryId === country.id ? '#1d4ed8' : '#000'}
+					stroke-width={activeCountryId === country.id ? 2 : 1}
+					class="country-path"
+					class:selected-country={activeCountryId === country.id}
+					data-country-id={country.id}
+					data-country-name={country.name}
+					role="button"
+					tabindex="0"
+					aria-pressed={activeCountryId === country.id}
+					aria-label={country.name}
+					on:click={(event) => onDotClick(event, country.id)}
+					on:keydown={(event) => onCountryKeydown(event, country.id)}
+				/>
+			{/each}
                 </svg>
         </div>
 
@@ -175,10 +407,24 @@
                 pointer-events: none !important;
         }
 
+        /* A phone in landscape: leave room around the globe to scroll the page */
+        @media (orientation: landscape) and (max-height: 500px) {
+                .globe {
+                        max-height: 85vh;
+                        max-height: 85svh;
+                }
+        }
+
+        .globe {
+                display: block;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-tap-highlight-color: transparent;
+        }
+
         .country-path {
                 cursor: pointer;
                 transition: stroke-width 0.2s ease, filter 0.2s ease;
-                touch-action: manipulation;
                 pointer-events: fill;
         }
 

@@ -1,6 +1,8 @@
 <script lang="ts">
+        import { onDestroy, tick } from 'svelte';
         import { Modal } from 'flowbite-svelte';
         import { selectedCountry } from '$lib/store';
+        import { fitToZoom } from '$lib/helpers/ZoomHelper';
         import type Country from '$lib/model/country';
         import {
                 formatLanguagePercentage,
@@ -16,7 +18,7 @@
         $: country = $selectedCountry;
         $: open = Boolean(country);
 
-        let lastActiveElement: HTMLElement | null = null;
+        let lastActiveElement: HTMLElement | SVGElement | null = null; // A country is an SVGElement
 
         $: displayFlag = country ? CountryLookupHelper.toFlagEmoji(country.flag, country.cca2) : '';
         $: formattedPopulation = country ? formatPopulation(country.population) : '';
@@ -34,13 +36,34 @@
                 if (!lastActiveElement && typeof document !== 'undefined') {
                         const activeElement = document.activeElement;
 
-                        if (activeElement instanceof HTMLElement) {
+                        if (activeElement instanceof HTMLElement || activeElement instanceof SVGElement) {
                                 lastActiveElement = activeElement;
                         }
                 }
         } else if (lastActiveElement) {
                 lastActiveElement.focus();
                 lastActiveElement = null;
+        }
+
+        // On a page zoomed with two fingers, show the window at its normal size
+        let content: HTMLElement;
+        let stopFitting = () => {};
+        $: fitWindow(open);
+        onDestroy(() => stopFitting());
+
+        /**
+         * Fits the window to the zoom of the page when it opens, and stops when it closes
+         *
+         * @param isOpen
+         */
+        async function fitWindow(isOpen: boolean) {
+                stopFitting();
+                stopFitting = () => {};
+                if (!isOpen || typeof window === 'undefined') return;
+
+                await tick(); // The window is in the page only after this
+                const dialog = content?.closest<HTMLElement>('[role="dialog"]');
+                if (open && dialog) stopFitting = fitToZoom(dialog);
         }
 
         $: modalHeading = country ? `${country.commonName} details` : 'Country details';
@@ -59,7 +82,7 @@
                 <h2 id="country-modal-title" class="sr-only">{modalHeading}</h2>
         </svelte:fragment>
         {#if country}
-                <div class="space-y-8 text-gray-700 mt-4 sm:mt-6" aria-live="polite">
+                <div bind:this={content} class="space-y-8 text-gray-700 mt-4 sm:mt-6" aria-live="polite">
                         <section class="space-y-4 text-center" aria-label="Country identity">
                                 {#if displayFlag}
                                         <span

@@ -3,6 +3,11 @@ import { ColoringHelper } from '$lib/helpers/ColoringHelper';
 import { mockLanguages } from './mockData';
 import { get } from 'svelte/store';
 import { languageColors, countryColors } from '$lib/store';
+import languageMap from '../../static/data/languageMap.json';
+
+// Color of a country in which this share of the people speaks the language
+const shade = (color: string, share: number) =>
+	ColoringHelper.mixWithWhite(color, ColoringHelper.getStrength(share));
 
 type MinimalLanguage = {
         name: string;
@@ -28,22 +33,22 @@ describe('ColoringHelper', () => {
 			// Verify languages have been assigned colors
 			expect(currentLanguageColors.size).toBe(3); // english, spanish, chinese
 			expect(currentLanguageColors.get('english')).toBe('#1976D2'); // First color in baseColors
-			expect(currentLanguageColors.get('spanish')).toBe('#FFEB3B'); // Second color
+			expect(currentLanguageColors.get('spanish')).toBe('#FDD835'); // Second color
 			expect(currentLanguageColors.get('chinese')).toBe('#D32F2F'); // Third color
 
 			// Verify countries have been assigned colors based on their language
 			expect(currentCountryColors.size).toBe(5); // US, UK, Spain, Mexico, Taiwan
 
 			// English-speaking countries should have the English color
-			expect(currentCountryColors.get('840')).toBe('#1976D2'); // US 
-			expect(currentCountryColors.get('826')).toBe('#1976D2'); // UK
+			expect(currentCountryColors.get('840')).toBe(shade('#1976D2', 0.9)); // US 
+			expect(currentCountryColors.get('826')).toBe(shade('#1976D2', 0.98)); // UK
 
 			// Spanish-speaking countries should have the Spanish color
-			expect(currentCountryColors.get('724')).toBe('#FFEB3B'); // Spain
-			expect(currentCountryColors.get('484')).toBe('#FFEB3B'); // Mexico
+			expect(currentCountryColors.get('724')).toBe(shade('#FDD835', 0.99)); // Spain
+			expect(currentCountryColors.get('484')).toBe(shade('#FDD835', 0.95)); // Mexico
 
 			// Chinese-speaking country should have the Chinese color
-			expect(currentCountryColors.get('158')).toBe('#D32F2F'); // Taiwan
+			expect(currentCountryColors.get('158')).toBe(shade('#D32F2F', 0.95)); // Taiwan
 		});
 
                 test('should handle empty language array', () => {
@@ -103,7 +108,7 @@ describe('ColoringHelper', () => {
 
 			// Test each language
 			expect(ColoringHelper.getColorByLanguageName('english')).toBe('#1976D2');
-			expect(ColoringHelper.getColorByLanguageName('spanish')).toBe('#FFEB3B');
+			expect(ColoringHelper.getColorByLanguageName('spanish')).toBe('#FDD835');
 			expect(ColoringHelper.getColorByLanguageName('chinese')).toBe('#D32F2F');
 		});
 
@@ -122,11 +127,11 @@ describe('ColoringHelper', () => {
 			ColoringHelper.assignColors(mockLanguages);
 
 			// Test each country
-			expect(ColoringHelper.getColorByCountryId('840')).toBe('#1976D2'); // US
-			expect(ColoringHelper.getColorByCountryId('826')).toBe('#1976D2'); // UK
-			expect(ColoringHelper.getColorByCountryId('724')).toBe('#FFEB3B'); // Spain
-			expect(ColoringHelper.getColorByCountryId('484')).toBe('#FFEB3B'); // Mexico
-			expect(ColoringHelper.getColorByCountryId('158')).toBe('#D32F2F'); // Taiwan
+			expect(ColoringHelper.getColorByCountryId('840')).toBe(shade('#1976D2', 0.9)); // US
+			expect(ColoringHelper.getColorByCountryId('826')).toBe(shade('#1976D2', 0.98)); // UK
+			expect(ColoringHelper.getColorByCountryId('724')).toBe(shade('#FDD835', 0.99)); // Spain
+			expect(ColoringHelper.getColorByCountryId('484')).toBe(shade('#FDD835', 0.95)); // Mexico
+			expect(ColoringHelper.getColorByCountryId('158')).toBe(shade('#D32F2F', 0.95)); // Taiwan
 		});
 
 		test('should return default color for non-existent country', () => {
@@ -142,5 +147,43 @@ describe('ColoringHelper', () => {
 		test('should return "none" as default color', () => {
 			expect(ColoringHelper.getDefaultColor()).toBe('none');
 		});
+	});
+});
+
+describe('country with several selected languages', () => {
+	const data = new Map(languageMap as unknown as [string, any][]);
+	const colorOf = (countryId: string, ...names: string[]) => {
+		ColoringHelper.assignColors(names.map((name) => data.get(name)));
+		const color = get(countryColors).get(countryId);
+		const languages = data.get(names[0]).countries.find((c: any) => c.countryId === countryId).languages;
+		return names.find((name) => {
+			const share = languages.find((l: any) => l.language.toLowerCase() === name).percentage;
+			return shade(get(languageColors).get(name)!, share) === color;
+		});
+	};
+
+	test('gets the color of the language with the most speakers there, in any order', () => {
+		expect(colorOf('504', 'french', 'arabic')).toBe('arabic'); // Morocco
+		expect(colorOf('504', 'arabic', 'french')).toBe('arabic');
+		expect(colorOf('124', 'french', 'english')).toBe('english'); // Canada
+	});
+
+	test('gets the color of the first language if they are equal', () => {
+		expect(colorOf('756', 'swiss german', 'german')).toBe('swiss german'); // Switzerland
+	});
+});
+
+describe('strength of the colors', () => {
+	test('grows with the share of speakers, and a small share stays visible', () => {
+		const strengths = [0, 0.02, 0.1, 0.5, 1].map((share) => ColoringHelper.getStrength(share));
+		expect(strengths).toEqual([...strengths].sort((a, b) => a - b));
+		expect(strengths[0]).toBeGreaterThanOrEqual(0.25);
+		expect(strengths[4]).toBe(1);
+	});
+
+	test('mixes with white', () => {
+		expect(ColoringHelper.mixWithWhite('#1976D2', 1)).toBe('#1976D2');
+		expect(ColoringHelper.mixWithWhite('#000000', 0.5)).toBe('#808080');
+		expect(ColoringHelper.mixWithWhite('#1976D2', 0)).toBe('#FFFFFF');
 	});
 });

@@ -5,6 +5,12 @@ All notable changes to the Language Map project will be documented in this file.
 ## Unreleased
 
 ### Improvements
+- On a phone, the country window opens at its normal size when the page is zoomed
+- A click on a country in the list of a language opens it, as on the map
+- The more people speak the language in a country, the stronger is the colour. A small key explains it
+- The list of a language shows the percentage of each country
+- The country window says how many people you can talk to with your languages, and marks those languages
+- The address keeps the selected languages, such as /?lang=es,en, and the share link opens the map with them
 - About page: how accurate the numbers are, the 1% rule and the date of the last data update. The CIA World Factbook link opens a saved copy
 - 34 languages added in 20 countries, three removed (English and Finnish in Estonia, French in the Netherlands), and six wrong numbers corrected (Herero, Tswana, Romansh, Turkish in Iraq, sign language in Pakistan, Russian in Tajikistan)
 - About page: a new question explains how people who speak several languages are counted. The list of sources is up to date and shorter
@@ -13,6 +19,13 @@ All notable changes to the Language Map project will be documented in this file.
 - Each new language has its own page, and a test compares the pages with the data
 - Very small percentages show as "<0.1%" and not as "0%"
 - About 200 percentages updated from censuses, statistics offices and other official or reputable sources
+- Globe: drag from any point, also from land. It follows the finger and keeps spinning after a flick
+- The globe turns to the language that you add, and to the country of a country page.
+- The 29 smallest countries, such as Malta and Singapore, are dots on the map and can be selected.
+- A country gets the colour of the selected language that most people speak there, and not of the first one typed.
+- Globe: about three times less calculation per frame
+- Globe fits the screen on a phone in landscape
+- On phones, a swipe on land turns the globe. To scroll the page, swipe outside the globe
 - The country data and the map come from the repository. The build and the site do not need R2 for them anymore
 - The five icons are part of the project now. An update of the icon package cannot change them anymore
 - Four packages that were not needed are gone (`d3`, `node-fetch`, `geojson`, `ts-node`). The map still uses `d3-geo`
@@ -22,6 +35,7 @@ All notable changes to the Language Map project will be documented in this file.
 ### Bug Fixes
 - The build works again with new versions of Vite (the data script used `vite-node`)
 - Guinea-Bissau is a UN member and Vatican City is not
+- A failed download of the country data is tried again
 
 ## Version 0.2 (2025)
 

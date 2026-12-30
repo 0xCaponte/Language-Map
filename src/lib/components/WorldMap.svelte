@@ -1,76 +1,50 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import FlatMapComponent from './FlatMapComponent.svelte';
 	import GlobeMapComponent from './GlobeMapComponent.svelte';
-	import { writable } from 'svelte/store';
-	import type Language from '$lib/model/language';
 	import { selectedLanguages } from '$lib/store';
 	import { Spinner } from 'flowbite-svelte';
 	import { MapHelper } from '$lib/helpers/MapHelper';
-        import { fade } from 'svelte/transition';
-        import CountryDetailModal from '$lib/components/CountryDetailModal.svelte';
+	import CountryLookupHelper from '$lib/helpers/CountryLookupHelper';
+	import { fade } from 'svelte/transition';
+	import CountryDetailModal from '$lib/components/CountryDetailModal.svelte';
 
-	// Screensize flag
-	let isLargeScreen = writable(false);
-
-	// Map Data
+	let isSmallScreen = false;
 	let worldData: any = null;
-	let isLoading: boolean = true;
-
-	// Reactive subscriptions - Input
-	let languages: Language[] = [];
-	$: languages = $selectedLanguages;
 
 	/**
-	 * Check screen size initially and on resize
+	 * Loads the map and switches between globe and flat map when the size of the screen changes.
 	 */
-	function checkScreenSize() {
-		if (typeof window !== 'undefined') {
-			isLargeScreen.set(window.innerWidth < 1024);
-		}
-	}
+	onMount(() => {
+		const smallScreen = window.matchMedia('(max-width: 1023.98px)');
+		const checkScreenSize = () => (isSmallScreen = smallScreen.matches);
+		checkScreenSize();
+		smallScreen.addEventListener('change', checkScreenSize);
 
-	/**
-	 * Determines the size of the screen and sets a listener for screen resize events.
-	 */
-	onMount(async () => {
-		isLoading = true;
+		// Fetch the topo json
+		MapHelper.fetchMapData()
+			.then((data) => {
+				worldData = data;
+				void CountryLookupHelper.preload();
+			})
+			.catch((error) => console.error('Failed to load the map', error));
 
-		// Fetch topo json from own api
-		worldData = await MapHelper.fetchMapData();
-
-		// Ensure 'window' is accessed only client-side
-		if (typeof window !== 'undefined') {
-			// Set screen size event listener
-			window.addEventListener('resize', checkScreenSize);
-			checkScreenSize();
-		}
-
-		isLoading = false;
-	});
-
-	/**
-	 * Removes a previously added listener for screen resize events.
-	 */
-	onDestroy(() => {
-		if (typeof window !== 'undefined') {
-			window.removeEventListener('resize', checkScreenSize);
-		}
+		return () => smallScreen.removeEventListener('change', checkScreenSize);
 	});
 </script>
 
 <!-- Map Components -->
-{#if isLoading}
+{#if !worldData}
 	<div
 		class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2"
-		transition:fade
+		out:fade={{ duration: 150 }}
 	>
 		<Spinner color="blue" />
 	</div>
-{:else if $isLargeScreen}
-        <GlobeMapComponent {worldData} {languages} />
+{:else if isSmallScreen}
+        <GlobeMapComponent {worldData} languages={$selectedLanguages} />
 {:else}
-        <FlatMapComponent {worldData} {languages} />
+        <FlatMapComponent {worldData} languages={$selectedLanguages} />
 {/if}
 
 <CountryDetailModal />

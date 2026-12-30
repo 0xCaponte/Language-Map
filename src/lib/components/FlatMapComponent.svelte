@@ -1,59 +1,66 @@
 <script lang="ts">
-        import { geoNaturalEarth1, geoPath } from 'd3-geo';
-        import { selectedCountry, selectedLanguages } from '$lib/store';
-        import type Language from '$lib/model/language';
-        import { MapHelper } from '$lib/helpers/MapHelper';
-        import CountryLookupHelper from '$lib/helpers/CountryLookupHelper';
-        import { tick } from 'svelte';
+	import { geoNaturalEarth1, geoPath } from 'd3-geo';
+	import { selectedCountry } from '$lib/store';
+	import type Language from '$lib/model/language';
+	import { MapHelper } from '$lib/helpers/MapHelper';
+	import {
+		onCountryClick,
+		onCountryKeydown,
+		onDotClick,
+		onMapPress
+	} from '$lib/helpers/CountrySelectionHelper';
+	import { SMALL_COUNTRIES } from '$lib/helpers/SmallCountries';
 
 	export let worldData: any;
 	export let languages: Language[];
 
-	// Map setup & rendering
+	// Map setup & rendering. The shapes never change, so they are calculated only once.
 	const condensedVersion = true; // without Antarctica
-	let projection = geoNaturalEarth1();
-	let path = geoPath().projection(projection);
-        let countries = MapHelper.processCountries(worldData, condensedVersion);
-        let borders = MapHelper.processBorders(worldData, condensedVersion);
+	const projection = geoNaturalEarth1();
+	const path = geoPath().projection(projection).digits(2);
+	const countries = MapHelper.processCountries(worldData, condensedVersion).map((country: any) => ({
+		...country,
+		shape: path(country)
+	}));
+	const borders = path(MapHelper.processBorders(worldData, condensedVersion));
 
-        let activeCountryId: string | null = null;
-        $: activeCountryId = $selectedCountry?.countryId ?? null;
+	// Places of the small countries, drawn as dots
+	const smallCountries = SMALL_COUNTRIES.map((country) => {
+		const [x, y] = (projection as any)(country.position) as [number, number];
+		return { ...country, x, y };
+	});
 
-	// Reactive code to update based on the languages
-	// Ensures updateCountries is called whenever there's a change in selectedLanguages
-        $: $selectedLanguages, MapHelper.updateCountries(countries, languages);
-
-        async function handleCountrySelection(countryId: string | undefined) {
-                const country = await CountryLookupHelper.getCountryById(countryId);
-
-                if (country) {
-                        selectedCountry.set(country);
-                        await tick();
-                }
-        }
-
-        function onCountryClick(event: MouseEvent, countryId: string | undefined) {
-                event.stopPropagation();
-                if (event.currentTarget instanceof SVGPathElement) {
-                        event.currentTarget.focus();
-                }
-                handleCountrySelection(countryId);
-        }
-
-        function onCountryKeydown(event: KeyboardEvent, countryId: string | undefined) {
-                if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        handleCountrySelection(countryId);
-                }
-        }
+	let activeCountryId: string | null = null;
+	$: activeCountryId = $selectedCountry?.countryId ?? null;
 </script>
 
-<svg width="100%" height="100%" viewBox="0 0 960 500" preserveAspectRatio="xMidYMid meet">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<svg
+	width="100%"
+	height="100%"
+	viewBox="0 0 960 500"
+	preserveAspectRatio="xMidYMid meet"
+	on:pointerdown={onMapPress}
+>
+	<!-- Small countries: a larger area to tap, below the other countries -->
+	{#each smallCountries as country}
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<circle
+			cx={country.x}
+			cy={country.y}
+			r="8"
+			fill="transparent"
+			class="country-path"
+			on:click={(event) => onDotClick(event, country.id)}
+		/>
+	{/each}
+
+        <!--Countries -->
         {#each countries as country}
                 {@const fillColor = MapHelper.getCountryFillColor(country.id, languages)}
                 {@const isDefaultFill = !fillColor || fillColor === 'none'}
                 <path
-                        d={path(country)}
+                        d={country.shape}
                         fill={isDefaultFill ? '#ffffff' : fillColor}
                         fill-opacity={isDefaultFill ? 0.01 : 1}
                         pointer-events="fill"
@@ -71,7 +78,32 @@
                         on:keydown={(event) => onCountryKeydown(event, country.id)}
                 />
         {/each}
-        <path d={path(borders)} fill="none" stroke="#1f2933" stroke-width="0.7" pointer-events="none" />
+
+        <!--Borders -->
+        <path d={borders} fill="none" stroke="#1f2933" stroke-width="0.7" pointer-events="none" />
+
+	<!-- Small countries -->
+	{#each smallCountries as country}
+		{@const fillColor = MapHelper.getCountryFillColor(country.id, languages)}
+		<circle
+			cx={country.x}
+			cy={country.y}
+			r="3"
+			fill={fillColor === 'none' ? '#ffffff' : fillColor}
+			stroke={activeCountryId === country.id ? '#1d4ed8' : '#000'}
+			stroke-width={activeCountryId === country.id ? 2 : 1}
+			class="country-path"
+			class:selected-country={activeCountryId === country.id}
+			data-country-id={country.id}
+			data-country-name={country.name}
+			role="button"
+			tabindex="0"
+			aria-pressed={activeCountryId === country.id}
+			aria-label={country.name}
+			on:click={(event) => onDotClick(event, country.id)}
+			on:keydown={(event) => onCountryKeydown(event, country.id)}
+		/>
+	{/each}
 </svg>
 
 <style>

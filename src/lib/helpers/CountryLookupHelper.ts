@@ -62,6 +62,13 @@ export class CountryLookupHelper {
                 return this.countrySlugMap?.get(normalizedSlug) ?? null;
         }
 
+        /**
+         * Loads the country data ahead of time, so that the first click on a country is instant.
+         */
+        public static async preload(): Promise<void> {
+                await this.loadCountryMap();
+        }
+
         private static async loadCountryMap(): Promise<Map<string, Country>> {
                 if (this.countryMap && this.countrySlugMap) {
                         return this.countryMap;
@@ -101,9 +108,8 @@ export class CountryLookupHelper {
                                 })
                                 .catch((error) => {
                                         console.error('Unable to load country data', error);
-                                        this.countryMap = new Map();
-                                        this.countrySlugMap = new Map();
-                                        return this.countryMap;
+                                        this.loadingPromise = null; // Try again on the next request
+                                        return new Map<string, Country>();
                                 });
                 }
 

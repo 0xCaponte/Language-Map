@@ -2,6 +2,7 @@
 	import { selectedLanguages } from '$lib/store';
 	import { CountryDataHelper } from '$lib/helpers/CountryDataHelper';
 	import { StringHelper } from '$lib/helpers/StringHelper';
+	import { ColoringHelper } from '$lib/helpers/ColoringHelper';
 
 	import LanguageStats from '$lib/components/LanguageStats.svelte';
 	import type Language from '$lib/model/language';
@@ -19,6 +20,12 @@
 	function setActiveAccordion(languageName: string) {
 		activeAccordion = activeAccordion === languageName ? null : languageName;
 	}
+
+	// Shares shown in the key of the map colors, in a neutral grey
+	const colorKey = [0.01, 0.5, 1].map((share) => ({
+		label: `${share * 100}%`,
+		color: ColoringHelper.mixWithWhite('#4B5563', ColoringHelper.getStrength(share))
+	}));
 
 	// Reactive stats
 	let totals: Language;
@@ -103,6 +110,21 @@
 			<Icon name="share-nodes" size="md" />
 		</button>
 	</div>
+
+	<!-- Key of the map colors: the stronger the color, the more people speak the language -->
+	{#if languages.length > 0}
+		<div class="flex flex-wrap items-center justify-center gap-x-2 text-xs text-gray-500">
+			<span>Speakers in the country:</span>
+			{#each colorKey as { label, color }}
+				<span class="flex items-center gap-1 whitespace-nowrap">
+					<span
+						class="inline-block h-3 w-3 rounded-sm border border-gray-400"
+						style="background-color: {color};"
+					></span>{label}
+				</span>
+			{/each}
+		</div>
+	{/if}
 
 	<!-- Scrollable List -->
 	<div class="overflow-auto custom-scrollbar">

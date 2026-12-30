@@ -71,4 +71,13 @@ Emoji Flags
   font-family: 'FlagEmoji';
   unicode-range: U+1F1E6-1F1FF; /* Range for flag emojis */
   src: url("/fonts/Flags.woff2") format('woff2');
+  font-display: swap;
+}
+
+/******************************************
+Dialogs
+******************************************/
+/* The dialog only holds the focus for screen readers, its buttons keep their focus ring */
+[role='dialog']:focus {
+  outline: none;
 }
